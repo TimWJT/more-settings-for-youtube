@@ -28,6 +28,7 @@ Use your normal profile (signed in to YouTube). Keep DevTools console open for e
 - [ ] Mouse at the far right edge (left edge does nothing), in fullscreen and normal view: Space, ←/→, C, M work with no bar, title, middle icon or seek arrows, and captions don't move. Small labels still show for speed, volume and captions. Pausing shows nothing (no title, no icon). Pause badge switch on: small ❚❚ bottom-left while paused, gone when playing. Move the mouse back over the video and the controls come back. Switch off: old behaviour.
 
 ## Player
+- [ ] Fullscreen: throw the mouse into the very bottom-right corner of the screen: the exit-fullscreen button lights up with its tooltip, and a click leaves fullscreen. Mouse at the right edge higher up still hides the controls.
 - [ ] Theater fills the window, no cropping; Reset each video: next video starts normal, no flash.
 - [ ] Channel logo (Subscribe watermark) in the video's bottom-right corner is gone; comes back when switched off.
 - [ ] The (i) info button at the top right of the video (and its "More from..." pop-out) is gone; comes back when switched off.

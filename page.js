@@ -160,6 +160,12 @@ html.ytt-edge .ytt-pause-badge.on{display:block}
 /* ...and captions stay where they sit when the bar is hidden, instead of jumping up for the invisible bar. */
 html.ytt-edge .html5-video-player .caption-window.ytp-caption-window-bottom{margin-bottom:0 !important;transition:none !important}
 html.ytt-edge .html5-video-player .caption-window.ytp-caption-window-top{margin-top:0 !important;transition:none !important}
+/* Fullscreen: the exit-fullscreen button reaches into the bottom-right corner of the screen, so throwing the
+   mouse into the corner lands on it (hover, tooltip and click are YouTube's own). The invisible extension only
+   goes right and down, where nothing else sits. Its parents mustn't clip it. */
+html.ytt-fs .html5-video-player :is(.ytp-chrome-bottom,.ytp-chrome-controls,.ytp-right-controls){overflow:visible !important}
+html.ytt-fs .html5-video-player .ytp-fullscreen-button{position:relative}
+html.ytt-fs .html5-video-player .ytp-fullscreen-button::after{content:"";position:absolute;left:0;top:0;right:-300px;bottom:-300px}
 
 /* Fullscreen: no page scrolling or scrollbar, and no "more videos" grid. */
 html.ytt-fs.ytt-fs-noscroll,html.ytt-fs.ytt-fs-noscroll body,html.ytt-fs.ytt-fs-noscroll ytd-app{
@@ -611,12 +617,20 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   }
   // Right side only.
   const nearSide = (x, extra) => x >= winWidth - RIGHT_ROOM - extra;
+  // In fullscreen the bottom-right corner is for the exit-fullscreen button (see the CSS above), so the
+  // edge doesn't hide the controls there: from the top of that button down. Only measured at the edge.
+  function inFsCorner(y) {
+    if (!document.fullscreenElement) return false;
+    const btn = document.querySelector('.html5-video-player .ytp-fullscreen-button');
+    const top = btn?.getBoundingClientRect().top;
+    return top > 0 && y >= top - 4;
+  }
   window.addEventListener('mousemove', (e) => {
-    if (S.edgeHideControls) setEdge(nearSide(e.clientX, 0));
+    if (S.edgeHideControls) setEdge(nearSide(e.clientX, 0) && !inFsCorner(e.clientY));
   }, { capture: true, passive: true });
   // Mouse left the page (out of the window, or onto the scrollbar) through the right side.
   document.addEventListener('mouseout', (e) => {
-    if (!e.relatedTarget && S.edgeHideControls && nearSide(e.clientX, 10)) setEdge(true);
+    if (!e.relatedTarget && S.edgeHideControls && nearSide(e.clientX, 10) && !inFsCorner(e.clientY)) setEdge(true);
   }, { passive: true });
 
   // ---------- theater ----------
