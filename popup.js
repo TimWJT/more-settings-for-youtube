@@ -187,8 +187,10 @@ function copyBlock() {
   const status = h('p', { class: 'status', role: 'status', 'aria-live': 'polite' }, 'Copies the video in this tab.');
   const label = () => { alt.textContent = current.includeTimestamps ? 'Without timestamps' : 'With timestamps'; };
   label();
-  browser.storage.onChanged.addListener((ch) => {
-    if (ch.includeTimestamps) { current.includeTimestamps = ch.includeTimestamps.newValue; label(); }
+  browser.storage.onChanged.addListener((ch, area) => {
+    if (area !== 'local' || !ch.includeTimestamps) return;
+    current.includeTimestamps = ch.includeTimestamps.newValue ?? YTT_DEFAULTS.includeTimestamps;
+    label();
   });
 
   async function copy(timestamps) {
@@ -263,7 +265,7 @@ function render() {
   selectTab(TABS.some((t) => t.id === start) ? start : TABS[0].id);
 }
 
-// ---------- "On everywhere" button ----------
+// ---------- power button (whole add-on on/off) ----------
 async function setupPower() {
   const startOn = current.enabled !== false;
   let onYouTube = false;

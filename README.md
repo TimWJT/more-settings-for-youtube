@@ -43,9 +43,9 @@ Open an issue on the [Issues page](https://github.com/TimWJT/more-settings-for-y
 ## For developers
 
 - Run from source: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick `manifest.json`. Reload any open YouTube tabs.
-- Build the upload zip: `npx web-ext build --overwrite-dest --ignore-files "*.md" screenshots`
+- Build the upload zip: `npx web-ext build --overwrite-dest` (the files left out are listed in `web-ext-config.mjs`)
 - Files: `page.js` runs in YouTube's page (keys, speed, theater, transcript, button). `background.js` handles Alt+Shift+T. `content.js` bridges settings storage, clipboard and the popup. `settings.js` holds the defaults (`page.js` has its own copy; keep them in sync).
-- The transcript is fetched three ways, falling back in order: YouTube's transcript API, the player's caption file, then YouTube's own transcript panel opened off-screen. The browser console (F12) logs which one worked.
+- The transcript is fetched four ways, falling back in order: YouTube's transcript API, the caption file the player already downloaded, the player's caption track, then YouTube's own transcript panel opened off-screen. The browser console (F12) logs which one worked.
 - Design notes are in [NOTES.md](NOTES.md) and test steps in [TESTING.md](TESTING.md).
 
 ## Licence

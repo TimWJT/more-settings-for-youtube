@@ -7,7 +7,7 @@
   const emit = (name, detail) =>
     document.dispatchEvent(new CustomEvent('ytt:' + name, { detail: JSON.stringify(detail ?? null) }));
   const parse = (e) => { try { return JSON.parse(e.detail); } catch { return null; } };
-  // "Off everywhere": page.js gets every switch turned off (the saved choices stay untouched).
+  // Power button off: page.js gets every switch turned off (the saved choices stay untouched).
   const allOff = (s) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, typeof v === 'boolean' ? false : v]));
   const push = () => emit('settings', settings.enabled === false ? allOff(settings) : settings);
 
@@ -34,6 +34,9 @@
     window.addEventListener(type, (e) => { if (e.isTrusted) userActedAt = Date.now(); }, { capture: true, passive: true });
   }
 
+  // page.js copied the transcript itself (or had nothing to copy): close the fallback window now.
+  document.addEventListener('ytt:copy-done', () => { copyAllowedUntil = 0; });
+
   // page.js loaded after us: send settings again.
   document.addEventListener('ytt:ready', () => { if (loaded) push(); });
 
@@ -41,6 +44,7 @@
   document.addEventListener('ytt:save', (e) => {
     const d = parse(e);
     const v = Number(d?.lastSpeed);
+    if (settings.enabled === false || !settings.rememberSpeed) return;
     if (Date.now() - userActedAt > 5000) return; // speed only changes after you press a key or click
     if (v >= 0.0625 && v <= 16) browser.storage.local.set({ lastSpeed: v });
   });
@@ -73,7 +77,10 @@
     if (done) { pending.delete(d.id); done(d); }
   });
   browser.runtime.onMessage.addListener((msg) => {
-    if (msg?.type === 'copyNow') { allowCopy(); emit('copy-now'); return undefined; }
+    if (msg?.type === 'copyNow') {
+      if (settings.enabled !== false) { allowCopy(); emit('copy-now'); }
+      return undefined;
+    }
     if (msg?.type !== 'getTranscript') return undefined;
     return new Promise((resolve) => {
       const id = 'c' + crypto.randomUUID(); // not guessable, so another script can't answer in advance
@@ -81,7 +88,7 @@
       emit('get-transcript', { id, timestamps: !!msg.timestamps });
       setTimeout(() => {
         if (pending.has(id)) { pending.delete(id); resolve({ ok: false, error: 'timed out' }); }
-      }, 20000);
+      }, 30000); // the panel fallback can take ~27 s on very long videos
     });
   });
 })();

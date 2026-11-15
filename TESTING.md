@@ -9,6 +9,8 @@ Use your normal profile (signed in to YouTube). Keep DevTools console open for e
 - [ ] Every switch saves: flip it, close popup, reopen, still flipped.
 - [ ] Max speed −/+ stops at 1× and 16×; step dropdown saves.
 - [ ] Copy transcript / Without timestamps from the popup works; on a non-video tab says "Open a YouTube video first."
+- [ ] Power button off: everything on YouTube goes back to normal (no Transcript button, keys and speed are YouTube's own), the popup greys out and says "Off. Nothing is changed on YouTube." With No voice search on, a Reload button shows. Power on again: all back.
+- [ ] Power off, then Alt+Shift+T on a video: nothing is copied.
 
 ## Speed
 - [ ] Shift+. past 2× up to max; Shift+, back down; overlay shows.
@@ -21,7 +23,7 @@ Use your normal profile (signed in to YouTube). Keep DevTools console open for e
 - [ ] M mutes/unmutes quietly. Click the video, then ↑/↓ change volume by 5 quietly; ↑/↓ without video focus still scroll.
 - [ ] Mute or change volume with M / ↑ ↓, then open a video in a new tab: it keeps that mute and volume.
 - [ ] Typing C/M/digits in search or a comment box types normally.
-- [ ] 0–9 don't seek. Shift+/ opens and closes the shortcut list.
+- [ ] 0–9 (top row and numpad) don't seek. NumLock off: numpad 3/1/arrows still scroll the page. Shift+/ opens and closes the shortcut list.
 - [ ] V does nothing on a video (normal and fullscreen). Block V off: V opens the suggested videos grid again.
 - [ ] Mouse at the far right edge (left edge does nothing), in fullscreen and normal view: Space, ←/→, C, M work with no bar, title, middle icon or seek arrows, and captions don't move. Small labels still show for speed, volume and captions. Pausing shows nothing (no title, no icon). Pause badge switch on: small ❚❚ bottom-left while paused, gone when playing. Move the mouse back over the video and the controls come back. Switch off: old behaviour.
 
@@ -35,7 +37,8 @@ Use your normal profile (signed in to YouTube). Keep DevTools console open for e
 
 ## Clean up / Speed-ups
 - [ ] Create, bell, mic hidden; sidebar items hidden (full and mini sidebar), including Playables, Memberships, Report history and the About/Terms/© links at the bottom.
-- [ ] Shorts hidden in feeds / search only when those switches are on.
+- [ ] Shorts hidden in feeds / search only when those switches are on. Other search shelves (e.g. "People also watched") still show.
+- [ ] YouTube in another language (avatar menu > Language): Shorts and Downloads still hidden in the full and mini sidebar.
 - [ ] No blur: top bar and menus solid, readable in dark mode.
 - [ ] No animations (after reload): theater and page changes instant, nothing stuck half-open.
 - [ ] No ambient: no glow behind player.

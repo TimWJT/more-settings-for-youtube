@@ -1,7 +1,7 @@
 // Default settings, shared by content.js and popup.js.
 // page.js keeps its own copy of these defaults (it runs in the page and can't load this file).
 const YTT_DEFAULTS = {
-  // "On everywhere" button: false turns the whole add-on off
+  // Power button: false turns the whole add-on off
   enabled: true,
   // Transcript
   transcriptButton: true,

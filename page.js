@@ -19,7 +19,7 @@
   // Last-known settings, saved by this script, so everything applies before YouTube draws.
   // Only known keys of the right type are taken, so this cache is just an early hint (the stored settings follow).
   const knownOnly = (o) => Object.fromEntries(Object.entries(o && typeof o === 'object' ? o : {})
-    .filter(([k, v]) => k in S && typeof v === typeof S[k]));
+    .filter(([k, v]) => Object.hasOwn(S, k) && typeof v === typeof S[k]));
   try { Object.assign(S, knownOnly(JSON.parse(localStorage.getItem('ytp-settings') || '{}'))); } catch { /* ignore */ }
 
   // Voice search: remove the browser speech APIs before YouTube's code checks for them.
@@ -95,6 +95,8 @@
     const m = u.pathname.match(/^\/(?:shorts|live)\/([\w-]{11})/);
     return m ? m[1] : null;
   }
+  // The normal video page: /watch?v=..., or /live/<id> (a live stream's own address, same page layout).
+  const isWatchPage = () => location.pathname === '/watch' || /^\/live\/[\w-]{11}/.test(location.pathname);
 
   function getVideo() {
     if (location.pathname.startsWith('/shorts')) {
@@ -185,7 +187,7 @@ html.ytt-hide-voice ytd-masthead #voice-search-button{display:none !important}
 /* Sidebar: Shorts tab, Your channel, Your videos, Downloads, and the whole "More from YouTube" section.
    Matches links by address or icon where YouTube has one (works in any language), else by English title. */
 html.ytt-g-shorts ytd-guide-entry-renderer:is([ytt-icon^="TAB_SHORTS"],:has(> a#endpoint[title="Shorts"])),
-html.ytt-g-shorts ytd-mini-guide-entry-renderer:is([aria-label="Shorts"],:has(> a[href="/shorts/"])),
+html.ytt-g-shorts ytd-mini-guide-entry-renderer:is([ytt-icon^="TAB_SHORTS"],[aria-label="Shorts"],:has(> a[href="/shorts/"])),
 html.ytt-g-channel ytd-guide-entry-renderer:has(> a#endpoint[title="Your channel"]),
 html.ytt-g-videos ytd-guide-entry-renderer:has(> a#endpoint:is([title="Your videos"],[href^="https://studio.youtube.com/channel/"])),
 html.ytt-g-downloads ytd-guide-entry-renderer:has(> a#endpoint:is([title="Downloads"],[href="/feed/downloads"])),
@@ -219,7 +221,8 @@ ytd-browse :is(ytd-rich-item-renderer,ytd-grid-video-renderer):has(a[href^="/sho
 ytd-watch-next-secondary-results-renderer ytd-reel-shelf-renderer,
 ytd-watch-next-secondary-results-renderer :is(ytd-compact-video-renderer,yt-lockup-view-model):has(a[href^="/shorts/"]){display:none !important}`;
   const shortsSearchCss = `
-ytd-search :is(ytd-reel-shelf-renderer,grid-shelf-view-model),
+ytd-search ytd-reel-shelf-renderer,
+ytd-search grid-shelf-view-model:has(ytm-shorts-lockup-view-model, a[href^="/shorts/"]),
 ytd-search ytd-video-renderer:has(a[href^="/shorts/"]){display:none !important}`;
   // No blur: YouTube's frosted glass re-blurs what's behind it every frame. YouTube has its own
   // switch (--yt-frosted-glass-backdrop-filter-override) for most of it; the rest are listed by name
@@ -338,6 +341,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     setAnimations(!!S.noAnimations);
     openExplore();
     if (!S.edgeHideControls) setEdge(false);
+    if (!S.edgePauseIcon) document.querySelectorAll('.ytt-pause-badge.on').forEach((b) => b.classList.remove('on'));
     root.classList.toggle('ytt-fs-noscroll', !!S.fsNoScroll);
     root.classList.toggle('ytt-fs-nomore', !!S.fsHideMoreVideos);
     root.classList.toggle('ytt-end-hide', !!S.hideEndVideos);
@@ -508,7 +512,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     else { player.mute(); saveVolume(vol, true); osd('Muted'); }
   }
   function quietKey(e) {
-    if (!S.quietKeys || e.shiftKey || location.pathname !== '/watch') return false;
+    if (!S.quietKeys || e.shiftKey || !isWatchPage()) return false;
     const player = getVideo()?.closest('.html5-video-player');
     if (!player) return false;
     if (e.code === 'KeyC') { stop(e); toggleCaptions(player); return true; }
@@ -536,14 +540,15 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     if (quietKey(e)) return;
 
     // 0-9 -> YouTube jumps to 0%-90% of the video. Block it.
-    if (S.blockNumberSeek && !e.shiftKey && /^(Digit|Numpad)[0-9]$/.test(e.code) &&
-        (location.pathname === '/watch' || document.querySelector('ytd-app[miniplayer-is-active]'))) {
+    // Numpad keys count only as digits (with NumLock off they are Page Down, End, arrows... and pass through).
+    if (S.blockNumberSeek && !e.shiftKey && (/^Digit[0-9]$/.test(e.code) || /^Numpad[0-9]$/.test(e.code) && /^[0-9]$/.test(e.key)) &&
+        (isWatchPage() || document.querySelector('ytd-app[miniplayer-is-active]'))) {
       stop(e);
       return;
     }
 
     // V -> YouTube opens the grid of suggested videos over the player. Block it.
-    if (S.blockVKey && !e.shiftKey && e.code === 'KeyV' && location.pathname === '/watch') {
+    if (S.blockVKey && !e.shiftKey && e.code === 'KeyV' && isWatchPage()) {
       stop(e);
       return;
     }
@@ -623,7 +628,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     setTimeout(() => window.dispatchEvent(new Event('resize')), 400);
   }
   function theaterTick() {
-    if (location.pathname !== '/watch') return;
+    if (!isWatchPage()) return;
     const flexy = document.querySelector('ytd-watch-flexy');
     if (!flexy) return;
     const isTheater = flexy.hasAttribute('theater') || flexy.hasAttribute('full-bleed-player');
@@ -766,6 +771,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     url.searchParams.set('fmt', 'json3');
     url.searchParams.delete('tlang');
     const r = await fetch(url, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error(`caption HTTP ${r.status}`);
     const raw = await r.text();
     if (!raw) throw new Error('caption file empty');
     return parseJson3(raw);
@@ -794,15 +800,10 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     const capUrl = youtubeUrl(track.baseUrl);
     capUrl.searchParams.set('fmt', 'json3');
     const r = await fetch(capUrl, { credentials: 'same-origin' });
+    if (!r.ok) throw new Error(`caption HTTP ${r.status}`);
     const raw = await r.text();
     if (!raw) throw new Error('caption file empty');
-    const j = JSON.parse(raw);
-    const segs = (j.events || [])
-      .filter((ev) => ev.segs)
-      .map((ev) => ({ ms: ev.tStartMs || 0, text: ev.segs.map((s) => s.utf8).join('').replace(/\s+/g, ' ').trim() }))
-      .filter((s) => s.text);
-    if (!segs.length) throw new Error('caption file empty');
-    return segs;
+    return parseJson3(raw);
   }
 
   // Method 3: open YouTube's transcript panel and read it.
@@ -979,7 +980,8 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   }
 
   async function copyText(text) {
-    try { await navigator.clipboard.writeText(text); return; } catch { /* fall back */ }
+    // Copied directly: tell content.js so it stops holding the clipboard open for a fallback copy.
+    try { await navigator.clipboard.writeText(text); emit('copy-done'); return; } catch { /* fall back */ }
     const res = await request('copy', { text });
     if (!res.ok) throw new Error('clipboard was blocked, try again');
   }
@@ -1007,7 +1009,8 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   }
 
   const copyTranscript = (timestamps = S.includeTimestamps) => run(async () => {
-    const { text, words } = await buildText({ timestamps });
+    let text, words;
+    try { ({ text, words } = await buildText({ timestamps })); } catch (err) { emit('copy-done'); throw err; }
     await copyText(text);
     toast(`Transcript copied · ${words.toLocaleString()} words`);
   });
@@ -1024,7 +1027,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   // Sits right after the Subscribe button, like YouTube Transcript Copier did.
   function ensureBar() {
     const old = document.getElementById('ytt-bar');
-    if (!S.transcriptButton || location.pathname !== '/watch') { old?.remove(); return; }
+    if (!S.transcriptButton || !isWatchPage()) { old?.remove(); return; }
     if (old?.isConnected && old.previousElementSibling?.id === 'subscribe-button') return;
     const anchor = document.querySelector('ytd-watch-metadata #owner #subscribe-button') ||
       document.querySelector('ytd-watch-metadata #owner ytd-subscribe-button-renderer') ||
@@ -1037,7 +1040,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
 
   // ---------- Alt+Shift+T (browser command, via background.js and content.js) ----------
   document.addEventListener('ytt:copy-now', () => {
-    if (S.enabled !== false && videoId()) copyTranscript();
+    if (S.enabled !== false && videoId()) copyTranscript(); else emit('copy-done');
   });
 
   // ---------- requests from the popup (via content.js) ----------
@@ -1053,17 +1056,17 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
 
   // Sidebar rows have no address for Shorts, and their titles are translated, so tag each row with
   // YouTube's own icon name (the same in every language) for the hide rules above. Only new rows are looked at.
+  // Rows without an icon (subscribed channels) get an empty tag once YouTube has filled them in, so they're skipped next time.
   function tagGuide() {
-    for (const row of document.querySelectorAll('ytd-guide-entry-renderer:not([ytt-icon])')) {
-      const icon = row.data?.icon?.iconType;
-      if (icon) row.setAttribute('ytt-icon', icon);
+    for (const row of document.querySelectorAll('ytd-guide-entry-renderer:not([ytt-icon]), ytd-mini-guide-entry-renderer:not([ytt-icon])')) {
+      if (row.data) row.setAttribute('ytt-icon', row.data.icon?.iconType || '');
     }
   }
 
   // ---------- page loop ----------
   // A few cheap lookups once a second; nothing runs while the bar is already in place.
   setInterval(() => {
-    if (document.hidden) return;
+    if (document.hidden || S.enabled === false) return;
     tagGuide();
     ensureBar();
     theaterTick();

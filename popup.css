@@ -221,7 +221,7 @@ select option { background: #222; }
 .power[aria-checked="false"]:hover { background: #ffffff1c; }
 .power[aria-checked="false"]:focus-visible { outline-color: var(--muted); }
 
-/* Off everywhere: a note under the title, the rest greyed out and not clickable */
+/* Power off: a note under the title, the rest greyed out and not clickable */
 .off-bar {
   display: flex; align-items: center; gap: 12px;
   margin: 0 0 12px; padding: 12px 14px 12px 16px;
