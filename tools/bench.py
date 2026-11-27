@@ -158,6 +158,7 @@ def run(variant):
 
         # CPU idle on home page (top of page) 10 s
         d.execute_script('scrollTo(0,0)'); time.sleep(2)
+        procs = browser_procs(d)
         c0 = cpu_seconds(procs); time.sleep(10); c1 = cpu_seconds(procs)
         res['cpu_10s_home_idle'] = c1 - c0
 
@@ -184,4 +185,5 @@ for i in range(REPS):
             r = {'variant': v, 'error': repr(e)}
         print(json.dumps(r), flush=True)
         all_res.append(r)
-        json.dump(all_res, open(OUT, 'w'), indent=1)
+        with open(OUT, 'w') as f:
+            json.dump(all_res, f, indent=1)

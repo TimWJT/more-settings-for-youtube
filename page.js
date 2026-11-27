@@ -89,8 +89,8 @@
     return t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT';
   }
 
-  function videoId() {
-    const u = new URL(location.href);
+  function videoId(href = location.href) {
+    const u = new URL(href, location.origin);
     if (u.pathname === '/watch') return u.searchParams.get('v');
     const m = u.pathname.match(/^\/(?:shorts|live)\/([\w-]{11})/);
     return m ? m[1] : null;
@@ -185,8 +185,9 @@ html.ytt-hide-watermark .html5-video-player .iv-branding{display:none !important
 html.ytt-hide-cards .html5-video-player :is(.ytp-cards-button,.ytp-cards-teaser,.ytp-cards-teaser-box){display:none !important}
 
 /* Header buttons */
-html.ytt-hide-create ytd-masthead #buttons > ytd-button-renderer:has(button[aria-label="Create"]),
-html.ytt-hide-create ytd-masthead button[aria-label="Create"]{display:none !important}
+html.ytt-hide-create ytd-masthead #buttons > :is(ytd-button-renderer,ytd-topbar-menu-button-renderer)[ytt-role="create"],
+html.ytt-hide-create ytd-masthead #buttons > ytd-button-renderer:has(button[aria-label="Create" i]),
+html.ytt-hide-create ytd-masthead button[aria-label="Create" i]{display:none !important}
 html.ytt-hide-notif ytd-masthead ytd-notification-topbar-button-renderer{display:none !important}
 html.ytt-hide-voice ytd-masthead #voice-search-button{display:none !important}
 
@@ -194,7 +195,7 @@ html.ytt-hide-voice ytd-masthead #voice-search-button{display:none !important}
    Matches links by address or icon where YouTube has one (works in any language), else by English title. */
 html.ytt-g-shorts ytd-guide-entry-renderer:is([ytt-icon^="TAB_SHORTS"],:has(> a#endpoint[title="Shorts"])),
 html.ytt-g-shorts ytd-mini-guide-entry-renderer:is([ytt-icon^="TAB_SHORTS"],[aria-label="Shorts"],:has(> a[href="/shorts/"])),
-html.ytt-g-channel ytd-guide-entry-renderer:has(> a#endpoint[title="Your channel"]),
+html.ytt-g-channel ytd-guide-entry-renderer:is([ytt-icon="ACCOUNT_BOX"],[ytt-icon="MY_CHANNEL"],:has(> a#endpoint[title="Your channel" i])),
 html.ytt-g-videos ytd-guide-entry-renderer:has(> a#endpoint:is([title="Your videos"],[href^="https://studio.youtube.com/channel/"])),
 html.ytt-g-downloads ytd-guide-entry-renderer:has(> a#endpoint:is([title="Downloads"],[href="/feed/downloads"])),
 html.ytt-g-downloads ytd-mini-guide-entry-renderer:is([aria-label="Downloads"],:has(> a[href="/feed/downloads"])),
@@ -304,7 +305,9 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   // Explore always open: the CSS shows the hidden rows, but YouTube may only build them once
   // "Show more" is clicked, so click it (hidden) once if they aren't there yet. The sidebar
   // can load late, so try a few times.
+  let exploreTimer;
   function openExplore(tries = 5) {
+    clearTimeout(exploreTimer);
     if (!S.openGuideExplore) return;
     for (const sec of document.querySelectorAll('ytd-guide-section-renderer')) {
       if (!sec.querySelector('a[href="/gaming"], a[href^="/podcasts"]')) continue;
@@ -312,7 +315,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
       if (box && !box.hasAttribute('expanded')) box.querySelector('#expander-item #endpoint, #expander-item')?.click();
       return;
     }
-    if (tries > 0) setTimeout(() => openExplore(tries - 1), 1000);
+    if (tries > 0) exploreTimer = setTimeout(() => openExplore(tries - 1), 1000);
   }
 
   // ---------- settings ----------
@@ -346,6 +349,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     root.classList.toggle('ytt-g-explore', !!S.openGuideExplore);
     setAnimations(!!S.noAnimations);
     openExplore();
+    tagGuide();
     if (!S.edgeHideControls) setEdge(false);
     if (!S.edgePauseIcon) document.querySelectorAll('.ytt-pause-badge.on').forEach((b) => b.classList.remove('on'));
     root.classList.toggle('ytt-fs-noscroll', !!S.fsNoScroll);
@@ -390,7 +394,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     saveTimer = setTimeout(() => { saveTimer = null; emit('save', { lastSpeed: r }); }, 400);
   }
 
-  function setSpeed(r, show = true) {
+  function setSpeed(r, show = true, persist = true) {
     const v = getVideo();
     if (!v) return;
     const player = v.closest('.html5-video-player');
@@ -398,7 +402,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     if (r <= 2 && player?.setPlaybackRate) { try { player.setPlaybackRate(r); } catch { /* ignore */ } }
     v.playbackRate = r;
     if (show) osd(`${r}×`);
-    if (S.rememberSpeed) saveSpeed(r);
+    if (persist && S.rememberSpeed) saveSpeed(r);
   }
 
   function changeSpeed(dir) {
@@ -443,7 +447,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     speedAppliedFor = id;
     if (S.lastSpeed && S.lastSpeed !== v.playbackRate) {
       lastAutoApply = Date.now();
-      setSpeed(S.lastSpeed, false);
+      setSpeed(S.lastSpeed, false, false);
     }
   }, true);
   // Also remember speeds picked from YouTube's own menu.
@@ -546,8 +550,8 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     if (quietKey(e)) return;
 
     // 0-9 -> YouTube jumps to 0%-90% of the video. Block it.
-    // Numpad keys count only as digits (with NumLock off they are Page Down, End, arrows... and pass through).
-    if (S.blockNumberSeek && !e.shiftKey && (/^Digit[0-9]$/.test(e.code) || /^Numpad[0-9]$/.test(e.code) && /^[0-9]$/.test(e.key)) &&
+    // Numpad keys are blocked with NumLock on or off (off, they act as arrows/Home/End and seek the video).
+    if (S.blockNumberSeek && !e.shiftKey && /^(Digit|Numpad)[0-9]$/.test(e.code) &&
         (isWatchPage() || document.querySelector('ytd-app[miniplayer-is-active]'))) {
       stop(e);
       return;
@@ -573,7 +577,8 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   // (even in fullscreen), and Firefox stops reporting the mouse once it's over the scrollbar.
   const RIGHT_ROOM = 20;
   let winWidth = window.innerWidth;
-  const readWidth = () => { winWidth = window.innerWidth; };
+  let fsCornerTop = null;
+  const readWidth = () => { winWidth = window.innerWidth; fsCornerTop = null; };
   window.addEventListener('resize', readWidth, { passive: true });
   document.addEventListener('fullscreenchange', () => { readWidth(); updateFullscreen(); });
 
@@ -603,6 +608,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   }
   function updateFullscreen() {
     const fs = !!document.fullscreenElement;
+    fsCornerTop = null;
     document.documentElement.classList.toggle('ytt-fs', fs);
     const want = fs && !!(S.fsNoScroll || S.fsHideMoreVideos);
     if (want === wheelBlocked) return;
@@ -618,12 +624,14 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   // Right side only.
   const nearSide = (x, extra) => x >= winWidth - RIGHT_ROOM - extra;
   // In fullscreen the bottom-right corner is for the exit-fullscreen button (see the CSS above), so the
-  // edge doesn't hide the controls there: from the top of that button down. Only measured at the edge.
+  // edge doesn't hide the controls there: from the top of that button down. Cached until resize/fullscreenchange.
   function inFsCorner(y) {
     if (!document.fullscreenElement) return false;
-    const btn = document.querySelector('.html5-video-player .ytp-fullscreen-button');
-    const top = btn?.getBoundingClientRect().top;
-    return top > 0 && y >= top - 4;
+    if (fsCornerTop === null) {
+      const top = document.querySelector('.html5-video-player .ytp-fullscreen-button')?.getBoundingClientRect().top;
+      if (top > 0) fsCornerTop = top - 4;
+    }
+    return fsCornerTop !== null && y >= fsCornerTop;
   }
   window.addEventListener('mousemove', (e) => {
     if (S.edgeHideControls) setEdge(nearSide(e.clientX, 0) && !inFsCorner(e.clientY));
@@ -675,7 +683,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   document.addEventListener('yt-navigate-start', (e) => {
     if (!S.resetTheater || document.fullscreenElement) return;
     let next = null;
-    try { next = new URL(e.detail?.url || '', location.origin).searchParams.get('v'); } catch { /* ignore */ }
+    try { next = e.detail?.url ? videoId(e.detail.url) : null; } catch { /* ignore */ }
     if (!next || next === videoId()) return; // same video (e.g. a timestamp link) or not a video
     clearWideCookie();
     exitTheater();
@@ -757,7 +765,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     }
     // Only give up on every other method when both answers had no transcript AND the player lists no captions.
     if (noEndpoint === 2) {
-      const pr = document.getElementById('movie_player')?.getPlayerResponse?.();
+      const pr = (getVideo()?.closest('.html5-video-player') || document.getElementById('movie_player'))?.getPlayerResponse?.();
       const tracks = pr?.videoDetails?.videoId === id ? pr.captions?.playerCaptionsTracklistRenderer?.captionTracks : null;
       if (pr?.videoDetails?.videoId === id && !tracks?.length) lastErr.final = true;
     }
@@ -802,7 +810,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
 
   // Method 2b: caption track file from the player.
   async function viaCaptions(id) {
-    const player = document.getElementById('movie_player');
+    const player = getVideo()?.closest('.html5-video-player') || document.getElementById('movie_player');
     const pr = player?.getPlayerResponse?.();
     if (!pr || pr.videoDetails?.videoId !== id) throw new Error('player not ready');
     const tracks = pr.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
@@ -966,11 +974,12 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
   }
   function videoTitle() {
-    return (document.querySelector('ytd-watch-metadata h1')?.textContent ||
-      document.title.replace(/^\(\d+\)\s*/, '').replace(/ - YouTube$/, '')).trim();
+    const h1 = isWatchPage() ? document.querySelector('ytd-watch-metadata h1')?.textContent : '';
+    return (h1 || document.title.replace(/^\(\d+\)\s*/, '').replace(/ - YouTube$/, '')).trim();
   }
   function channelName() {
-    return (document.querySelector('ytd-watch-metadata ytd-channel-name a')?.textContent || '').trim();
+    if (isWatchPage()) return (document.querySelector('ytd-watch-metadata ytd-channel-name a')?.textContent || '').trim();
+    return (document.querySelector('ytd-reel-video-renderer[is-active] ytd-channel-name a, ytd-reel-video-renderer[is-active] [class*="ChannelName"] a')?.textContent || '').trim();
   }
 
   async function buildText({ timestamps = S.includeTimestamps } = {}) {
@@ -1068,12 +1077,29 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     }
   });
 
-  // Sidebar rows have no address for Shorts, and their titles are translated, so tag each row with
-  // YouTube's own icon name (the same in every language) for the hide rules above. Only new rows are looked at.
+  // Sidebar rows and the Create button have translated labels, so tag them with YouTube's own
+  // language-independent Polymer data (icon name / role) for the hide rules above. Only new nodes are inspected.
   // Rows without an icon (subscribed channels) get an empty tag once YouTube has filled them in, so they're skipped next time.
   function tagGuide() {
-    for (const row of document.querySelectorAll('ytd-guide-entry-renderer:not([ytt-icon]), ytd-mini-guide-entry-renderer:not([ytt-icon])')) {
-      if (row.data) row.setAttribute('ytt-icon', row.data.icon?.iconType || '');
+    if (S.hideGuideShorts || S.hideGuideYourChannel) {
+      for (const row of document.querySelectorAll('ytd-guide-entry-renderer:not([ytt-icon]), ytd-mini-guide-entry-renderer:not([ytt-icon])')) {
+        if (row.data) row.setAttribute('ytt-icon', row.data.icon?.iconType || '');
+      }
+    }
+    if (S.hideCreate) {
+      for (const btn of document.querySelectorAll('ytd-masthead #buttons > ytd-button-renderer:not([ytt-role]), ytd-masthead #buttons > ytd-topbar-menu-button-renderer:not([ytt-role])')) {
+        if (!btn.data) continue;
+        const d = btn.data;
+        const icon = String(d.icon?.iconType || d.iconName || '').toUpperCase();
+        const tid = String(d.targetId || '').toLowerCase();
+        const isSignIn = !!(d.navigationEndpoint?.signInEndpoint || d.onTap?.innertubeCommand?.signInEndpoint || btn.querySelector('a[href]'));
+        const isCreate = !isSignIn && (
+          /^(ADD|VIDEO_CALL|CREATE|UPLOAD)/.test(icon) ||
+          tid.includes('create') ||
+          (btn.tagName === 'YTD-BUTTON-RENDERER' && !!btn.querySelector('button'))
+        );
+        btn.setAttribute('ytt-role', isCreate ? 'create' : '');
+      }
     }
   }
 
@@ -1081,7 +1107,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   // A few cheap lookups once a second; nothing runs while the bar is already in place.
   setInterval(() => {
     if (document.hidden || S.enabled === false) return;
-    tagGuide();
+    if (S.hideGuideShorts || S.hideGuideYourChannel || S.hideCreate) tagGuide();
     ensureBar();
     theaterTick();
   }, 1000);

@@ -28,7 +28,7 @@
   let userActedAt = 0;
   const allowCopy = () => { copyAllowedUntil = Date.now() + 30000; };
   document.addEventListener('click', (e) => {
-    if (e.isTrusted && e.target instanceof Element && e.target.closest('#ytt-bar .ytt-btn')) allowCopy();
+    if (settings.enabled !== false && e.isTrusted && e.target instanceof Element && e.target.closest('#ytt-bar .ytt-btn')) allowCopy();
   }, true);
   for (const type of ['keydown', 'click', 'wheel', 'pointerup']) {
     window.addEventListener(type, (e) => { if (e.isTrusted) userActedAt = Date.now(); }, { capture: true, passive: true });
@@ -53,7 +53,7 @@
   document.addEventListener('ytt:copy', async (e) => {
     const d = parse(e);
     if (!d || typeof d.text !== 'string' || d.text.length > 5_000_000) return;
-    if (Date.now() > copyAllowedUntil) { emit('copy-result', { id: d.id, ok: false }); return; }
+    if (settings.enabled === false || Date.now() > copyAllowedUntil) { emit('copy-result', { id: d.id, ok: false }); return; }
     copyAllowedUntil = 0; // one copy per click or shortcut
     let ok = false;
     try { await navigator.clipboard.writeText(d.text); ok = true; } catch {

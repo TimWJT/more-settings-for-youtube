@@ -72,7 +72,8 @@ def main():
             print(name, json.dumps(out[name]), flush=True)
     finally:
         d.quit()
-    json.dump(out, open(OUT, 'w'), indent=1)
+    with open(OUT, 'w') as f:
+        json.dump(out, f, indent=1)
 
 
 main()

@@ -132,7 +132,7 @@ function h(tag, props = {}, ...kids) {
 
 function bindInput(input, key) {
   input.checked = !!current[key];
-  input.addEventListener('change', () => save({ [key]: input.checked }));
+  input.addEventListener('change', () => { current[key] = input.checked; save({ [key]: input.checked }); });
   return input;
 }
 
@@ -152,7 +152,7 @@ function checkRow([key, label]) {
 
 // ---------- speed ----------
 function speedBlock() {
-  const out = h('output', {});
+  const out = h('output', { 'aria-live': 'polite' });
   const down = h('button', { type: 'button', 'aria-label': 'Lower max speed', onclick: () => bump(-1) }, '−');
   const up = h('button', { type: 'button', 'aria-label': 'Raise max speed', onclick: () => bump(1) }, '+');
   const render = () => {
@@ -170,7 +170,7 @@ function speedBlock() {
   const step = h('select', { id: 'speed-step' },
     ...[0.05, 0.1, 0.25, 0.5].map((v) => h('option', { value: String(v) }, `${v}×`)));
   step.value = String(current.speedStep);
-  step.addEventListener('change', () => save({ speedStep: Number(step.value) }));
+  step.addEventListener('change', () => { current.speedStep = Number(step.value); save({ speedStep: current.speedStep }); });
 
   return h('div', { class: 'speed' },
     h('div', { class: 'speed-top' },
@@ -271,7 +271,7 @@ async function setupPower() {
   let onYouTube = false;
   try {
     const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    onYouTube = /^https?:\/\/www\.youtube\.com\//.test(tab?.url || '');
+    onYouTube = /^https:\/\/www\.youtube\.com\//.test(tab?.url || '');
   } catch { /* ignore */ }
   const show = (on) => {
     $('power').setAttribute('aria-checked', String(on));

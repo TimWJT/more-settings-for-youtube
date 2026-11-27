@@ -1,6 +1,7 @@
 import json, statistics, sys
 
-rows = json.load(open(sys.argv[1]))
+with open(sys.argv[1]) as f:
+    rows = json.load(f)
 METRICS = [
     ('watch_nav.dcl', 'Watch page: DOM ready (ms)'),
     ('watch_nav.load', 'Watch page: load (ms)'),

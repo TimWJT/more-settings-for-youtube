@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "More Settings for YouTube",
-  "version": "1.0.10",
+  "version": "1.0.11",
   "description": "Copy YouTube transcripts in one click (button by Subscribe, Alt+Shift+T, popup), speed past 2x with Shift+. / Shift+,, block 0-9 seeking, Shift+/ fix, bigger theater mode and more.",
   "icons": {
     "48": "icon.svg",
@@ -30,12 +30,12 @@
     "clipboardWrite"
   ],
   "host_permissions": [
-    "*://www.youtube.com/*"
+    "https://www.youtube.com/*"
   ],
   "content_scripts": [
     {
       "matches": [
-        "*://www.youtube.com/*"
+        "https://www.youtube.com/*"
       ],
       "js": [
         "settings.js",
@@ -45,7 +45,7 @@
     },
     {
       "matches": [
-        "*://www.youtube.com/*"
+        "https://www.youtube.com/*"
       ],
       "js": [
         "page.js"
