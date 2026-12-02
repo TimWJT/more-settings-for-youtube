@@ -231,6 +231,13 @@ ytd-watch-next-secondary-results-renderer :is(ytd-compact-video-renderer,yt-lock
 ytd-search ytd-reel-shelf-renderer,
 ytd-search grid-shelf-view-model:has(ytm-shorts-lockup-view-model, a[href^="/shorts/"]),
 ytd-search ytd-video-renderer:has(a[href^="/shorts/"]){display:none !important}`;
+  // YouTube's own promos in the feed ("Get Chrome", YouTube Premium and similar banners). Always hidden
+  // while the add-on is on (Tim's call, 2026-12-03): they're ads, and with "videos per row" set they
+  // squash into a narrow column and leave a half-empty row above them. Hiding the whole section lets
+  // the videos on both sides join up into full rows. The :has() only checks the few section elements.
+  const promoCss = `
+ytd-rich-grid-renderer>#contents>ytd-rich-section-renderer:has(:is(ytd-statement-banner-renderer,ytd-banner-promo-renderer,ytd-brand-video-singleton-renderer)),
+ytd-statement-banner-renderer,ytd-banner-promo-renderer,ytd-brand-video-singleton-renderer{display:none !important}`;
   // No blur: YouTube's frosted glass re-blurs what's behind it every frame. YouTube has its own
   // switch (--yt-frosted-glass-backdrop-filter-override) for most of it; the rest are listed by name
   // (taken from YouTube's stylesheets). Backgrounds are made solid so text stays readable.
@@ -353,6 +360,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]
     toggleStyle('ytt-shorts-search', S.hideShortsSearch, shortsSearchCss);
     toggleStyle('ytt-no-blur', S.noBlur, noBlurCss);
     toggleStyle('ytt-no-ambient', S.noAmbient, noAmbientCss);
+    toggleStyle('ytt-no-promos', S.enabled !== false, promoCss);
     setPerRow(S.videosPerRow);
     root.classList.toggle('ytt-big-theater', !!S.bigTheater);
     root.classList.toggle('ytt-hide-fs-actions', !!S.hideFullscreenActions);
