@@ -204,7 +204,7 @@ function perRowBlock() {
   return h('div', { class: 'speed' },
     h('div', { class: 'speed-top' },
       h('span', { class: 'name' }, 'Videos per row'),
-      h('div', { class: 'stepper', role: 'group', 'aria-label': 'Videos per row' }, down, out, up)),
+      h('div', { class: 'stepper compact', role: 'group', 'aria-label': 'Videos per row' }, down, out, up)),
     h('small', {}, 'Home, Subscriptions and channels. Videos shrink to fit'));
 }
 
