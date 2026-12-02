@@ -297,17 +297,14 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   // insides are zoomed out a bit so titles and avatars shrink along with the thumbnails (the thumbnail
   // shrinks by 3/n, the text by its square root so it stays readable). Margins are evened out because
   // YouTube's "first column" flags don't match the forced count. Full-width sections (the Shorts shelf,
-  // news, posts) sit where YouTube put them for its own count, which cuts a row short, so they're moved
-  // below the loaded videos (the grid is a flex box, so `order` does it). The "loading more" spinner
-  // stays last so scrolling still loads more.
+  // news, posts) are placed by YouTube for its own count, which cuts a row short; orderGrid() below
+  // nudges each one down to the end of the row it was in.
   const perRowCss = (n) => `
 ytd-rich-grid-renderer{--ytd-rich-grid-items-per-row:${n} !important;--ytd-rich-grid-item-min-width:0px !important;
   --ytd-rich-grid-item-max-width:none !important;--ytd-rich-grid-content-max-width:none !important}
 ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]{
   margin-left:8px !important;margin-right:8px !important;width:calc(100% / ${n} - 16.01px) !important}
-ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]>#content{zoom:${Math.min(1, Math.sqrt(3 / n)).toFixed(3)}}
-ytd-rich-grid-renderer>#contents>ytd-rich-section-renderer{order:1}
-ytd-rich-grid-renderer>#contents>ytd-continuation-item-renderer{order:2}`;
+ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]>#content{zoom:${Math.min(1, Math.sqrt(3 / n)).toFixed(3)}}`;
   let perRowStyle = null;
   let perRowN = 0;
   function setPerRow(n) {
@@ -315,9 +312,43 @@ ytd-rich-grid-renderer>#contents>ytd-continuation-item-renderer{order:2}`;
     if (!(n >= 2 && n <= 8)) n = 0;
     if (n === perRowN) return;
     perRowN = n;
-    if (!n) { perRowStyle?.remove(); perRowStyle = null; return; }
+    if (!n) { perRowStyle?.remove(); perRowStyle = null; orderGrid(); return; }
     if (!perRowStyle) perRowStyle = addStyle('ytt-per-row', '');
     perRowStyle.textContent = perRowCss(n);
+    orderGrid();
+  }
+
+  // Keeps full-width sections (Shorts shelf, news, posts) close to where YouTube put them, but at the
+  // end of a full row: a section with k visible videos before it moves down past the videos that
+  // complete that row. The grid is a flex box, so this is just CSS `order` on its children, worked out
+  // again only when the grid's children change. Videos hidden by this add-on (Hide Shorts) don't count.
+  // With per-row off, the orders are cleared.
+  const orderedGrids = new Set();
+  function orderGrid() {
+    const n = perRowN;
+    for (const box of document.querySelectorAll('ytd-rich-grid-renderer>#contents')) orderedGrids.add(box);
+    for (const box of orderedGrids) {
+      if (!box.isConnected) { orderedGrids.delete(box); continue; }
+      const kids = box.children;
+      const sig = `${n}|${kids.length}|${kids[0]?.localName}|${S.hideShortsFeed}`;
+      if (box.yttOrderSig === sig) continue;
+      box.yttOrderSig = sig;
+      let i = 0;
+      for (const el of kids) {
+        let order = '';
+        if (n) {
+          const tag = el.localName;
+          if (tag === 'ytd-rich-item-renderer') {
+            order = String(2 * i);
+            if (el.offsetWidth || el.offsetHeight) i++;
+          } else if (tag === 'ytd-rich-section-renderer') order = String(2 * Math.ceil(i / n) * n - 1);
+          else if (tag === 'ytd-continuation-item-renderer') order = '999999';
+          else order = String(2 * i);
+        }
+        if (el.style.order !== order) el.style.order = order;
+      }
+      if (!n) orderedGrids.delete(box);
+    }
   }
 
   // Ambient mode: the coloured glow drawn from the video behind the player.
@@ -1147,8 +1178,9 @@ ytd-rich-grid-renderer>#contents>ytd-continuation-item-renderer{order:2}`;
     if (S.hideGuideShorts || S.hideGuideYourChannel || S.hideCreate) tagGuide();
     ensureBar();
     theaterTick();
+    if (perRowN) orderGrid();
   }, 1000);
-  document.addEventListener('yt-navigate-finish', () => { setTimeout(() => { ensureBar(); theaterTick(); openExplore(); }, 300); });
+  document.addEventListener('yt-navigate-finish', () => { setTimeout(() => { ensureBar(); theaterTick(); openExplore(); if (perRowN) orderGrid(); }, 300); });
 
   // Apply cached settings right away; content.js sends the stored ones a moment later.
   applySettings();

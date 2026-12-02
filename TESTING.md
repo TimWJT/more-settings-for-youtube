@@ -38,7 +38,7 @@ Use your normal profile (signed in to YouTube). Keep DevTools console open for e
 
 ## Clean up / Speed-ups
 - [ ] Create, bell, mic hidden; sidebar items hidden (full and mini sidebar), including Playables, Memberships, Report history and the About/Terms/© links at the bottom.
-- [ ] Videos per row (Clean up tab): − goes down to Default, + up to 8. Home, Subscriptions and a channel's Videos tab show that many per row, titles and avatars shrink along, rows line up. Default or power off: YouTube's own layout again. With a number set, the Shorts shelf (and other full-width sections) sit below the loaded videos instead of cutting a row short, and scrolling still loads more.
+- [ ] Videos per row (Clean up tab): − goes down to Default, + up to 8. Home, Subscriptions and a channel's Videos tab show that many per row, titles and avatars shrink along, rows line up. Default or power off: YouTube's own layout again. With a number set, the Shorts shelf (and other full-width sections) stays about where YouTube put it, but only after a full row of videos (no short row above it). Scrolling still loads more, and later shelves also land after full rows. With Hide Shorts on too, rows stay full.
 - [ ] Promos: YouTube's own banners on Home ("Get Chrome", Premium) never show while the add-on is on, and the rows around where they were are full. Power off: they come back.
 - [ ] Shorts hidden in feeds / search only when those switches are on. Other search shelves (e.g. "People also watched") still show.
 - [ ] YouTube in another language (avatar menu > Language): Shorts and Downloads still hidden in the full and mini sidebar.
