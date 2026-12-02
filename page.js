@@ -296,13 +296,18 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   // CSS variables, which its own code sets inline on the grid. !important wins over that. The cards'
   // insides are zoomed out a bit so titles and avatars shrink along with the thumbnails (the thumbnail
   // shrinks by 3/n, the text by its square root so it stays readable). Margins are evened out because
-  // YouTube's "first column" flags don't match the forced count.
+  // YouTube's "first column" flags don't match the forced count. Full-width sections (the Shorts shelf,
+  // news, posts) sit where YouTube put them for its own count, which cuts a row short, so they're moved
+  // below the loaded videos (the grid is a flex box, so `order` does it). The "loading more" spinner
+  // stays last so scrolling still loads more.
   const perRowCss = (n) => `
 ytd-rich-grid-renderer{--ytd-rich-grid-items-per-row:${n} !important;--ytd-rich-grid-item-min-width:0px !important;
   --ytd-rich-grid-item-max-width:none !important;--ytd-rich-grid-content-max-width:none !important}
 ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]{
   margin-left:8px !important;margin-right:8px !important;width:calc(100% / ${n} - 16.01px) !important}
-ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]>#content{zoom:${Math.min(1, Math.sqrt(3 / n)).toFixed(3)}}`;
+ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]>#content{zoom:${Math.min(1, Math.sqrt(3 / n)).toFixed(3)}}
+ytd-rich-grid-renderer>#contents>ytd-rich-section-renderer{order:1}
+ytd-rich-grid-renderer>#contents>ytd-continuation-item-renderer{order:2}`;
   let perRowStyle = null;
   let perRowN = 0;
   function setPerRow(n) {

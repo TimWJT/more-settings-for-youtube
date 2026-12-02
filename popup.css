@@ -183,6 +183,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stepper button:hover:not(:disabled) { color: var(--text); background: var(--input); }
 .stepper button:disabled { opacity: .35; cursor: default; }
 .stepper output { min-width: 50px; text-align: center; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stepper output.word { font-size: 15px; min-width: 64px; }
 .speed small { color: var(--muted); font-size: 12px; }
 .step-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 14.5px; }
 select {

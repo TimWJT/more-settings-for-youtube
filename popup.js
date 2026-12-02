@@ -182,19 +182,20 @@ function speedBlock() {
 }
 
 // ---------- videos per row ----------
-// 0 = Auto (YouTube decides), else 2-8.
+// 0 = Default (YouTube decides), else 2-8.
 function perRowBlock() {
   const out = h('output', { 'aria-live': 'polite' });
   const down = h('button', { type: 'button', 'aria-label': 'Fewer videos per row', onclick: () => bump(-1) }, '−');
   const up = h('button', { type: 'button', 'aria-label': 'More videos per row', onclick: () => bump(1) }, '+');
   const render = () => {
-    out.textContent = current.videosPerRow ? String(current.videosPerRow) : 'Auto';
+    out.textContent = current.videosPerRow ? String(current.videosPerRow) : 'Default';
+    out.classList.toggle('word', !current.videosPerRow);
     down.disabled = !current.videosPerRow;
     up.disabled = current.videosPerRow >= 8;
   };
   function bump(dir) {
     const n = current.videosPerRow || 0;
-    // Auto → 4 on the first +, since YouTube usually shows 3; − from 2 goes back to Auto.
+    // Default → 4 on the first +, since YouTube usually shows 3; − from 2 goes back to Default.
     current.videosPerRow = dir > 0 ? (n ? Math.min(8, n + 1) : 4) : (n <= 2 ? 0 : n - 1);
     render();
     save({ videosPerRow: current.videosPerRow });
