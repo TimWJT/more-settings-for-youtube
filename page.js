@@ -304,7 +304,8 @@ ytd-rich-grid-renderer{--ytd-rich-grid-items-per-row:${n} !important;--ytd-rich-
   --ytd-rich-grid-item-max-width:none !important;--ytd-rich-grid-content-max-width:none !important}
 ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]{
   margin-left:8px !important;margin-right:8px !important;width:calc(100% / ${n} - 16.01px) !important}
-ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]>#content{zoom:${Math.min(1, Math.sqrt(3 / n)).toFixed(3)}}`;
+ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]>#content{zoom:${Math.min(1, Math.sqrt(3 / n)).toFixed(3)}}
+ytd-rich-grid-renderer>#contents>*{order:999998}`;
   let perRowStyle = null;
   let perRowN = 0;
   function setPerRow(n) {
@@ -323,31 +324,51 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]
   // complete that row. The grid is a flex box, so this is just CSS `order` on its children, worked out
   // again only when the grid's children change. Videos hidden by this add-on (Hide Shorts) don't count.
   // With per-row off, the orders are cleared.
+  // Speed: the once-a-second check reads no layout, only tag names and inline orders. Videos YouTube
+  // just added (no order yet) sit at the end until then (perRowCss gives them 999998), so nothing jumps.
   const orderedGrids = new Set();
+  const grids = document.getElementsByTagName('ytd-rich-grid-renderer');  // live list, no page-wide search
   function orderGrid() {
     const n = perRowN;
-    for (const box of document.querySelectorAll('ytd-rich-grid-renderer>#contents')) orderedGrids.add(box);
+    for (const g of grids) {
+      const box = g.querySelector(':scope>#contents');
+      if (box) orderedGrids.add(box);
+    }
     for (const box of orderedGrids) {
       if (!box.isConnected) { orderedGrids.delete(box); continue; }
       const kids = box.children;
-      const sig = `${n}|${kids.length}|${kids[0]?.localName}|${S.hideShortsFeed}`;
-      if (box.yttOrderSig === sig) continue;
-      box.yttOrderSig = sig;
+      if (!n) {
+        for (const el of kids) if (el.style.order) el.style.order = '';
+        box.yttOrderSig = '';
+        orderedGrids.delete(box);
+        continue;
+      }
+      // Redo only if a child is new (YouTube adds and swaps elements) or the sections moved.
+      let sig = `${n}|${kids.length}|${S.hideShortsFeed}|`;
+      for (let k = 0; k < kids.length; k++) {
+        if (!kids[k].style.order) { sig = ''; break; }
+        if (kids[k].localName === 'ytd-rich-section-renderer') sig += k + ',';
+      }
+      if (sig && box.yttOrderSig === sig) continue;
+      // A grid on a page you're not on (YouTube keeps Home in the background while you watch) has no
+      // layout, so every video would look hidden. It's done when you're back.
+      if (!box.checkVisibility()) continue;
+      // All reads first, then all writes: reading after each write makes the browser redo the layout
+      // once per video, which stalls on a long feed.
+      const shown = Array.from(kids, (el) => el.localName === 'ytd-rich-item-renderer' && el.checkVisibility());
       let i = 0;
-      for (const el of kids) {
-        let order = '';
-        if (n) {
-          const tag = el.localName;
-          if (tag === 'ytd-rich-item-renderer') {
-            order = String(2 * i);
-            if (el.offsetWidth || el.offsetHeight) i++;
-          } else if (tag === 'ytd-rich-section-renderer') order = String(2 * Math.ceil(i / n) * n - 1);
-          else if (tag === 'ytd-continuation-item-renderer') order = '999999';
-          else order = String(2 * i);
-        }
+      sig = `${n}|${kids.length}|${S.hideShortsFeed}|`;
+      for (let k = 0; k < kids.length; k++) {
+        const el = kids[k];
+        const tag = el.localName;
+        let order = 2 * i;
+        if (tag === 'ytd-rich-item-renderer') { if (shown[k]) i++; }
+        else if (tag === 'ytd-rich-section-renderer') { order = 2 * Math.ceil(i / n) * n - 1; sig += k + ','; }
+        else if (tag === 'ytd-continuation-item-renderer') order = 999999;
+        order = String(order);
         if (el.style.order !== order) el.style.order = order;
       }
-      if (!n) orderedGrids.delete(box);
+      box.yttOrderSig = sig;
     }
   }
 
