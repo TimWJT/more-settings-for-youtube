@@ -10,7 +10,7 @@
     maxSpeed: 2.5, speedStep: 0.25, speedOverlay: true, rememberSpeed: true, lastSpeed: 1, doublePressPast2: false, quietKeys: true,
     blockNumberSeek: true, fixShortcutDialog: true, edgeHideControls: true, edgePauseIcon: false, fsNoScroll: true, fsHideMoreVideos: true, hideEndVideos: false, blockVKey: true,
     transcriptButton: true, includeTimestamps: true, includeHeader: true,
-    bigTheater: true, resetTheater: true, hideFullscreenActions: true, hideWatermark: true, hideInfoCards: true, hideShortsFeed: false, hideShortsSearch: false,
+    bigTheater: true, resetTheater: true, hideFullscreenActions: true, hideWatermark: true, hideInfoCards: true, hideShortsFeed: false, hideShortsSearch: false, videosPerRow: 0,
     hideCreate: true, hideNotifications: true, hideVoiceSearch: true, noBlur: true, noAnimations: true, noAmbient: true,
     hideGuideShorts: true, hideGuideYourChannel: true, hideGuideYourVideos: true, hideGuideDownloads: true, hideGuideMore: true,
     hideGuideReportHistory: true, hideGuidePlayables: true, hideGuideMemberships: true, hideGuideFooter: true, openGuideExplore: true,
@@ -285,6 +285,29 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
   // `* { transition-duration }` rule: it turns every style change on every element into a
   // transition, which made style work about 3x slower in testing.
 
+  // Videos per row: YouTube's grid (Home, Subscriptions, channel tabs) sizes its cards from these
+  // CSS variables, which its own code sets inline on the grid. !important wins over that. The cards'
+  // insides are zoomed out a bit so titles and avatars shrink along with the thumbnails (the thumbnail
+  // shrinks by 3/n, the text by its square root so it stays readable). Margins are evened out because
+  // YouTube's "first column" flags don't match the forced count.
+  const perRowCss = (n) => `
+ytd-rich-grid-renderer{--ytd-rich-grid-items-per-row:${n} !important;--ytd-rich-grid-item-min-width:0px !important;
+  --ytd-rich-grid-item-max-width:none !important;--ytd-rich-grid-content-max-width:none !important}
+ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]{
+  margin-left:8px !important;margin-right:8px !important;width:calc(100% / ${n} - 16.01px) !important}
+ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer[rendered-from-rich-grid]>#content{zoom:${Math.min(1, Math.sqrt(3 / n)).toFixed(3)}}`;
+  let perRowStyle = null;
+  let perRowN = 0;
+  function setPerRow(n) {
+    n = S.enabled === false ? 0 : Math.round(Number(n) || 0);
+    if (!(n >= 2 && n <= 8)) n = 0;
+    if (n === perRowN) return;
+    perRowN = n;
+    if (!n) { perRowStyle?.remove(); perRowStyle = null; return; }
+    if (!perRowStyle) perRowStyle = addStyle('ytt-per-row', '');
+    perRowStyle.textContent = perRowCss(n);
+  }
+
   // Ambient mode: the coloured glow drawn from the video behind the player.
   const noAmbientCss = `#cinematics,#cinematics-full-bleed-container,#cinematic-container{display:none !important}`;
 
@@ -330,6 +353,7 @@ html[dark] ytd-menu-popup-renderer,html[dark] ytd-multi-page-menu-renderer{backg
     toggleStyle('ytt-shorts-search', S.hideShortsSearch, shortsSearchCss);
     toggleStyle('ytt-no-blur', S.noBlur, noBlurCss);
     toggleStyle('ytt-no-ambient', S.noAmbient, noAmbientCss);
+    setPerRow(S.videosPerRow);
     root.classList.toggle('ytt-big-theater', !!S.bigTheater);
     root.classList.toggle('ytt-hide-fs-actions', !!S.hideFullscreenActions);
     root.classList.toggle('ytt-hide-watermark', !!S.hideWatermark);

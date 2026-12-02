@@ -48,6 +48,8 @@ const YTT_DEFAULTS = {
   // Clean up: feeds
   hideShortsFeed: false,
   hideShortsSearch: false,
+  // 0 = YouTube decides; 2-8 forces that many videos per row on Home, Subscriptions and channel pages
+  videosPerRow: 0,
   // Performance
   noBlur: true,
   noAnimations: true,

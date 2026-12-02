@@ -63,6 +63,7 @@ const TABS = [
   {
     id: 'cleanup', label: 'Clean up',
     cards: [
+      { title: 'Video grid', perRow: true },
       {
         title: 'Top bar',
         switches: [
@@ -180,6 +181,32 @@ function speedBlock() {
     h('label', { class: 'step-field', for: 'speed-step' }, 'Step per press', step));
 }
 
+// ---------- videos per row ----------
+// 0 = Auto (YouTube decides), else 2-8.
+function perRowBlock() {
+  const out = h('output', { 'aria-live': 'polite' });
+  const down = h('button', { type: 'button', 'aria-label': 'Fewer videos per row', onclick: () => bump(-1) }, '−');
+  const up = h('button', { type: 'button', 'aria-label': 'More videos per row', onclick: () => bump(1) }, '+');
+  const render = () => {
+    out.textContent = current.videosPerRow ? String(current.videosPerRow) : 'Auto';
+    down.disabled = !current.videosPerRow;
+    up.disabled = current.videosPerRow >= 8;
+  };
+  function bump(dir) {
+    const n = current.videosPerRow || 0;
+    // Auto → 4 on the first +, since YouTube usually shows 3; − from 2 goes back to Auto.
+    current.videosPerRow = dir > 0 ? (n ? Math.min(8, n + 1) : 4) : (n <= 2 ? 0 : n - 1);
+    render();
+    save({ videosPerRow: current.videosPerRow });
+  }
+  render();
+  return h('div', { class: 'speed' },
+    h('div', { class: 'speed-top' },
+      h('span', { class: 'name' }, 'Videos per row'),
+      h('div', { class: 'stepper', role: 'group', 'aria-label': 'Videos per row' }, down, out, up)),
+    h('small', {}, 'Home, Subscriptions and channels. Videos shrink to fit'));
+}
+
 // ---------- copy ----------
 function copyBlock() {
   const main = h('button', { type: 'button', class: 'btn primary', onclick: () => copy(current.includeTimestamps) }, 'Copy transcript');
@@ -223,6 +250,7 @@ function card(c) {
     c.title ? h('h2', {}, c.title) : null,
     c.copy ? copyBlock() : null,
     c.speed ? speedBlock() : null,
+    c.perRow ? perRowBlock() : null,
     ...(c.switches || []).map(switchRow),
     c.checks ? h('div', { class: 'checks' }, ...c.checks.map(checkRow)) : null);
 }

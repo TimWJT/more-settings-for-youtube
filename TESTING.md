@@ -38,6 +38,7 @@ Use your normal profile (signed in to YouTube). Keep DevTools console open for e
 
 ## Clean up / Speed-ups
 - [ ] Create, bell, mic hidden; sidebar items hidden (full and mini sidebar), including Playables, Memberships, Report history and the About/Terms/© links at the bottom.
+- [ ] Videos per row (Clean up tab): − goes down to Auto, + up to 8. Home, Subscriptions and a channel's Videos tab show that many per row, titles and avatars shrink along, rows line up. Auto or power off: YouTube's own layout again.
 - [ ] Shorts hidden in feeds / search only when those switches are on. Other search shelves (e.g. "People also watched") still show.
 - [ ] YouTube in another language (avatar menu > Language): Shorts and Downloads still hidden in the full and mini sidebar.
 - [ ] No blur: top bar and menus solid, readable in dark mode.
