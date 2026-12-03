@@ -50,6 +50,8 @@ const YTT_DEFAULTS = {
   hideShortsSearch: false,
   // 0 = YouTube decides; 2-8 forces that many videos per row on Home, Subscriptions and channel pages
   videosPerRow: 0,
+  // Text under the videos in that grid, in percent (100 = YouTube's size; 70-160)
+  videoTextSize: 100,
   // Performance
   noBlur: true,
   noAnimations: true,

@@ -10,7 +10,7 @@
     maxSpeed: 2.5, speedStep: 0.25, speedOverlay: true, rememberSpeed: true, lastSpeed: 1, doublePressPast2: false, quietKeys: true,
     blockNumberSeek: true, fixShortcutDialog: true, edgeHideControls: true, edgePauseIcon: false, fsNoScroll: true, fsHideMoreVideos: true, hideEndVideos: false, blockVKey: true,
     transcriptButton: true, includeTimestamps: true, includeHeader: true,
-    bigTheater: true, resetTheater: true, hideFullscreenActions: true, hideWatermark: true, hideInfoCards: true, hideShortsFeed: false, hideShortsSearch: false, videosPerRow: 0,
+    bigTheater: true, resetTheater: true, hideFullscreenActions: true, hideWatermark: true, hideInfoCards: true, hideShortsFeed: false, hideShortsSearch: false, videosPerRow: 0, videoTextSize: 100,
     hideCreate: true, hideNotifications: true, hideVoiceSearch: true, noBlur: true, noAnimations: true, noAmbient: true,
     hideGuideShorts: true, hideGuideYourChannel: true, hideGuideYourVideos: true, hideGuideDownloads: true, hideGuideMore: true,
     hideGuideReportHistory: true, hideGuidePlayables: true, hideGuideMemberships: true, hideGuideFooter: true, openGuideExplore: true,
@@ -319,6 +319,24 @@ ytd-rich-grid-renderer>#contents>*{order:999998}`;
     orderGrid();
   }
 
+  // Text size: zooms the text under each video in the grid (title, channel, views) and leaves the
+  // thumbnail alone. Stacks on top of the per-row shrink above, so 120% with 6 per row is 120% of the
+  // shrunk size. Old (ytd-rich-grid-media) and new (yt-lockup) card layouts, both class spellings.
+  const textSizeCss = (pct) => `
+ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataViewModelTextContainer,
+  .yt-lockup-metadata-view-model__text-container,ytd-rich-grid-media #details #meta){zoom:${(pct / 100).toFixed(2)}}`;
+  let textSizeStyle = null;
+  let textSizePct = 100;
+  function setTextSize(pct) {
+    pct = S.enabled === false ? 100 : Math.round(Number(pct) || 100);
+    if (!(pct >= 50 && pct <= 200)) pct = 100;
+    if (pct === textSizePct) return;
+    textSizePct = pct;
+    if (pct === 100) { textSizeStyle?.remove(); textSizeStyle = null; return; }
+    if (!textSizeStyle) textSizeStyle = addStyle('ytt-text-size', '');
+    textSizeStyle.textContent = textSizeCss(pct);
+  }
+
   // Keeps full-width sections (Shorts shelf, news, posts) close to where YouTube put them, but at the
   // end of a full row: a section with k visible videos before it moves down past the videos that
   // complete that row. The grid is a flex box, so this is just CSS `order` on its children, worked out
@@ -419,6 +437,7 @@ ytd-rich-grid-renderer>#contents>*{order:999998}`;
     toggleStyle('ytt-no-ambient', S.noAmbient, noAmbientCss);
     toggleStyle('ytt-no-promos', S.enabled !== false, promoCss);
     setPerRow(S.videosPerRow);
+    setTextSize(S.videoTextSize);
     root.classList.toggle('ytt-big-theater', !!S.bigTheater);
     root.classList.toggle('ytt-hide-fs-actions', !!S.hideFullscreenActions);
     root.classList.toggle('ytt-hide-watermark', !!S.hideWatermark);

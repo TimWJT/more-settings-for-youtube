@@ -208,6 +208,33 @@ function perRowBlock() {
     h('small', {}, 'Home, Subscriptions and channels. Videos shrink to fit'));
 }
 
+// ---------- text size (under the videos in that grid) ----------
+// Percent, 100 = Default (YouTube's size), 70-160 in steps of 10.
+function textSizeBlock() {
+  const out = h('output', { 'aria-live': 'polite' });
+  const down = h('button', { type: 'button', 'aria-label': 'Smaller video text', onclick: () => bump(-1) }, '−');
+  const up = h('button', { type: 'button', 'aria-label': 'Bigger video text', onclick: () => bump(1) }, '+');
+  const render = () => {
+    const p = current.videoTextSize;
+    out.textContent = p === 100 ? 'Default' : `${p}%`;
+    out.classList.toggle('word', p === 100);
+    out.classList.toggle('pct', p !== 100);
+    down.disabled = p <= 70;
+    up.disabled = p >= 160;
+  };
+  function bump(dir) {
+    current.videoTextSize = Math.min(160, Math.max(70, (current.videoTextSize || 100) + dir * 10));
+    render();
+    save({ videoTextSize: current.videoTextSize });
+  }
+  render();
+  return h('div', { class: 'speed' },
+    h('div', { class: 'speed-top' },
+      h('span', { class: 'name' }, 'Text size'),
+      h('div', { class: 'stepper compact', role: 'group', 'aria-label': 'Video text size' }, down, out, up)),
+    h('small', {}, 'Titles, channels and views under the videos'));
+}
+
 // ---------- copy ----------
 function copyBlock() {
   const main = h('button', { type: 'button', class: 'btn primary', onclick: () => copy(current.includeTimestamps) }, 'Copy transcript');
@@ -252,6 +279,7 @@ function card(c) {
     c.copy ? copyBlock() : null,
     c.speed ? speedBlock() : null,
     c.perRow ? perRowBlock() : null,
+    c.perRow ? textSizeBlock() : null,
     ...(c.switches || []).map(switchRow),
     c.checks ? h('div', { class: 'checks' }, ...c.checks.map(checkRow)) : null);
 }
