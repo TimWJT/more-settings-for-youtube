@@ -13,6 +13,7 @@ so the same `browser.*` calls work in both. Only Chrome's manifest.json differs:
   - PNG icons from icons/ (Chrome can't use SVG icons)
   - background "scripts" become a service worker
   - a description within Chrome's 132-character limit
+  - minimum_chrome_version (MIN_CHROME)
   - a different default copy shortcut (CHROME_COMMAND_KEYS)
 Standard library only, no npm packages. Files left out come from web-ext-config.mjs.
 """
@@ -29,6 +30,9 @@ CHROME_DESCRIPTION = 'Copy YouTube transcripts in one click, speed past 2x, bloc
 # Chrome won't hand an extension a key Chrome itself uses (Alt+Shift+T focuses its toolbar),
 # so its default copy key differs. The popup shows whichever key is set.
 CHROME_COMMAND_KEYS = {'copy-transcript': 'Alt+Shift+Y'}
+
+# Oldest Chrome the code works on: page.js runs as a "world": "MAIN" content script, which needs 111.
+MIN_CHROME = '111'
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST = ROOT / 'dist'
@@ -67,6 +71,7 @@ def chrome_manifest(m):
     assert len(CHROME_DESCRIPTION) <= 132, len(CHROME_DESCRIPTION)
     m['description'] = CHROME_DESCRIPTION
     m['icons'] = PNG_ICONS
+    m['minimum_chrome_version'] = MIN_CHROME
     for name, key in CHROME_COMMAND_KEYS.items():
         if name in m.get('commands', {}):
             m['commands'][name]['suggested_key'] = {'default': key}

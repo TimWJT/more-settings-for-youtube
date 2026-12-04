@@ -34,9 +34,11 @@ Every feature is a switch in the toolbar popup (titled "YouTube Settings"). Turn
 
 ## Privacy
 
-- Collects no data. Settings are stored in Firefox on your own computer.
+- Collects no data. Settings are stored in your browser on your own computer.
 - Only runs on www.youtube.com.
-- The only network requests go to youtube.com, when you copy a transcript, to fetch that video's transcript.
+- The only network requests go to youtube.com, when you copy a transcript, to fetch that video's transcript. To sign
+  that request the same way YouTube's own page does, it reads YouTube's login cookie (SAPISID) on youtube.com. The
+  cookie and the transcript are never stored or sent anywhere else.
 
 ## Report a problem
 

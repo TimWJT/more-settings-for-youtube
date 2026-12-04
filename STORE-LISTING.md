@@ -112,14 +112,14 @@ The extension's scripts run on YouTube pages to add the Transcript button, the s
 
 **Are you using remote code?** No, I am not using remote code.
 
-**Data usage:** tick nothing. (It sends nothing to you or anyone else. Fetching captions from youtube.com, inside the user's own YouTube session, isn't collecting data.)
+**Data usage:** tick **Authentication information** and **Website content**. Chrome counts data the extension handles even if it never leaves the browser: to copy a transcript it reads YouTube's own login cookie (SAPISID) to sign the same captions request YouTube's page makes, and it reads the video's captions. Neither is stored or sent anywhere but youtube.com.
 
 Tick all three certifications:
 - I do not sell or transfer user data to third parties, outside of the approved use cases
 - I do not use or transfer user data for purposes that are unrelated to my item's single purpose
 - I do not use or transfer user data to determine creditworthiness or for lending purposes
 
-**Privacy policy URL:** leave empty (only asked for if you tick a data type). If the form insists: https://github.com/TimWJT/more-settings-for-youtube#privacy
+**Privacy policy URL:** https://github.com/TimWJT/more-settings-for-youtube#privacy (always paste it)
 
 ## Distribution tab
 

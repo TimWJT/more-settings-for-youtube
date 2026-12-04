@@ -332,7 +332,7 @@ async function setupPower() {
   } catch { /* ignore */ }
   const show = (on) => {
     $('power').setAttribute('aria-checked', String(on));
-    $('power').title = on ? 'Turn the add-on off' : 'Turn the add-on on';
+    $('power').title = on ? 'Turn everything off' : 'Turn everything on';
     document.body.classList.toggle('off', !on);
     $('rest').inert = !on;
     // Everything switches on/off straight away except "No voice search", which is set when the page

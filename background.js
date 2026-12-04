@@ -1,4 +1,4 @@
-// More Settings for YouTube - keyboard shortcut (default Alt+Shift+T; change it in Firefox at about:addons > gear > Manage Extension Shortcuts, in Chrome at chrome://extensions/shortcuts).
+// More Settings for YouTube - keyboard shortcut (default Alt+Shift+T in Firefox, Alt+Shift+Y in Chrome; change it in Firefox at about:addons > gear > Manage Extension Shortcuts, in Chrome at chrome://extensions/shortcuts).
 // Chrome runs this as a service worker and names the API `chrome`.
 globalThis.browser ??= chrome;
 browser.commands.onCommand.addListener(async (command) => {

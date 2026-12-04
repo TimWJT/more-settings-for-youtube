@@ -76,19 +76,19 @@
     if (done && (typeof d.text !== 'string' || d.text.length > 5_000_000) && d.ok) return;
     if (done) { pending.delete(d.id); done(d); }
   });
-  browser.runtime.onMessage.addListener((msg) => {
+  // Replies with sendResponse + `return true` (not a returned Promise): older Chrome ignores a returned Promise.
+  browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === 'copyNow') {
       if (settings.enabled !== false) { allowCopy(); emit('copy-now'); }
-      return undefined;
+      return false;
     }
-    if (msg?.type !== 'getTranscript') return undefined;
-    return new Promise((resolve) => {
-      const id = 'c' + crypto.randomUUID(); // not guessable, so another script can't answer in advance
-      pending.set(id, resolve);
-      emit('get-transcript', { id, timestamps: !!msg.timestamps });
-      setTimeout(() => {
-        if (pending.has(id)) { pending.delete(id); resolve({ ok: false, error: 'timed out' }); }
-      }, 30000); // the panel fallback can take ~27 s on very long videos
-    });
+    if (msg?.type !== 'getTranscript') return false;
+    const id = 'c' + crypto.randomUUID(); // not guessable, so another script can't answer in advance
+    pending.set(id, sendResponse);
+    emit('get-transcript', { id, timestamps: !!msg.timestamps });
+    setTimeout(() => {
+      if (pending.has(id)) { pending.delete(id); sendResponse({ ok: false, error: 'timed out' }); }
+    }, 30000); // the panel fallback can take ~27 s on very long videos
+    return true;
   });
 })();

@@ -1047,7 +1047,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     }
   }
 
-  // One fetch per video at a time (button, popup and Alt+Shift+T share it). Keeps the last 20 videos.
+  // One fetch per video at a time (button, popup and the copy shortcut share it). Keeps the last 20 videos.
   const inflight = new Map();
   function getSegments(id) {
     if (!id) return Promise.reject(new Error('open a video first'));
@@ -1169,7 +1169,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     anchor.insertAdjacentElement('afterend', buildBar());
   }
 
-  // ---------- Alt+Shift+T (browser command, via background.js and content.js) ----------
+  // ---------- Copy shortcut, Alt+Shift+T / Chrome Alt+Shift+Y (browser command, via background.js and content.js) ----------
   document.addEventListener('ytt:copy-now', () => {
     if (S.enabled !== false && videoId()) copyTranscript(); else emit('copy-done');
   });
