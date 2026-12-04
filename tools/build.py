@@ -68,7 +68,8 @@ def chrome_manifest(m):
     m['description'] = CHROME_DESCRIPTION
     m['icons'] = PNG_ICONS
     for name, key in CHROME_COMMAND_KEYS.items():
-        m['commands'][name]['suggested_key'] = {'default': key}
+        if name in m.get('commands', {}):
+            m['commands'][name]['suggested_key'] = {'default': key}
     if 'action' in m:
         m['action']['default_icon'] = PNG_ICONS
     extra = {}
