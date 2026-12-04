@@ -1,3 +1,6 @@
+// Chrome names the extension API `chrome`, Firefox `browser`; both return promises in MV3.
+globalThis.browser ??= chrome;
+
 // Default settings, shared by content.js and popup.js.
 // page.js keeps its own copy of these defaults (it runs in the page and can't load this file).
 const YTT_DEFAULTS = {

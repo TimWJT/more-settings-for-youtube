@@ -49,3 +49,83 @@ This add-on collects no data. Settings are stored in Firefox on your own compute
 2. The popup on the Playback tab.
 3. The popup on the Clean up tab.
 4. The "2.5×" speed label on a playing video.
+
+---
+
+# Chrome Web Store
+
+Paste these into the Chrome Web Store developer dashboard (https://chrome.google.com/webstore/devconsole). Upload `dist/chrome.zip` (build it with `python tools/build.py`).
+
+The Chrome build's copy shortcut is **Alt+Shift+Y**, because Chrome keeps Alt+Shift+T for itself (it jumps to the toolbar) and won't give it to an extension. Firefox keeps Alt+Shift+T. The popup shows whichever key is set.
+
+## Store listing tab
+
+**Description** (plain text, no Markdown; paste as is)
+
+The YouTube settings you wish it had. Turn on only what you want.
+
+• Copy any transcript in one click: a Transcript button next to Subscribe, the popup, or Alt+Shift+Y
+• Speed past 2×, beyond YouTube's limit, with Shift+. and Shift+,
+• Keyboard fixes, like number keys no longer jumping through the video and Shift+/ closing the shortcut list again
+• A bigger theater mode that fills the window
+• Hide clutter like Shorts, the Create button, the bell and sidebar links you never use
+• Choose how many videos sit in a row on Home, and how big the text under them is
+• A lighter YouTube with fewer effects to draw
+• A power button that turns everything off at once
+
+No data collected. Settings stay in your browser. The only requests it makes are to youtube.com, to fetch the transcript of the video you're copying.
+
+Unofficial. Not made by or affiliated with YouTube or Google. YouTube is a trademark of Google LLC.
+
+Source code: https://github.com/TimWJT/more-settings-for-youtube
+
+**Category:** Functionality & UI
+**Language:** English
+
+**Store icon (128x128):** `icons/icon-128.png`
+**Screenshots (1280x800):** `screenshots/chrome/1-transcript.png`, `2-playback.png`, `3-cleanup.png`, `4-speedups.png` (made from the Chrome popup by `tools/store_shots.py`)
+**Small promo tile (440x280):** `screenshots/chrome/promo-440x280.png`
+**Marquee promo tile:** leave empty
+
+**Official URL:** none
+**Homepage URL:** https://github.com/TimWJT/more-settings-for-youtube
+**Support URL:** https://github.com/TimWJT/more-settings-for-youtube/issues
+**Mature content:** No
+
+## Privacy practices tab
+
+**Single purpose description**
+
+Adds settings YouTube doesn't have: copy a video's transcript, play faster than 2×, fix keyboard shortcuts, a bigger theater mode and hiding parts of the YouTube page.
+
+**Permission justification: storage**
+
+Saves the user's settings (which features are on, max speed, remembered speed) in the browser so they stay the same next time. Nothing is synced or sent anywhere.
+
+**Permission justification: clipboardWrite**
+
+Copies the transcript of the current video to the clipboard when the user clicks the Transcript button, the popup's Copy button or the keyboard shortcut.
+
+**Permission justification: host permission (www.youtube.com)**
+
+The extension's scripts run on YouTube pages to add the Transcript button, the speed and keyboard features and to hide the page parts the user picked. To copy a transcript it asks youtube.com for that video's captions, the same request YouTube's own transcript panel makes. It runs on no other site.
+
+**Are you using remote code?** No, I am not using remote code.
+
+**Data usage:** tick nothing. (It sends nothing to you or anyone else. Fetching captions from youtube.com, inside the user's own YouTube session, isn't collecting data.)
+
+Tick all three certifications:
+- I do not sell or transfer user data to third parties, outside of the approved use cases
+- I do not use or transfer user data for purposes that are unrelated to my item's single purpose
+- I do not use or transfer user data to determine creditworthiness or for lending purposes
+
+**Privacy policy URL:** leave empty (only asked for if you tick a data type). If the form insists: https://github.com/TimWJT/more-settings-for-youtube#privacy
+
+## Distribution tab
+
+**Visibility:** Public
+**Distribution:** All regions
+
+## Test instructions tab (optional, for the reviewer)
+
+No login needed. Open any YouTube video with captions, for example https://www.youtube.com/watch?v=iG9CE55wbtY. Click the Transcript button next to Subscribe and paste: the transcript with title, channel and link is on the clipboard. Press Shift+. several times while it plays to go past 2×. No build step: the zip is plain, unminified source.

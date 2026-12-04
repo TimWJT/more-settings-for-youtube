@@ -357,8 +357,22 @@ async function setupPower() {
   });
 }
 
+// The copy shortcut differs per browser (Chrome can't use Alt+Shift+T) and can be changed, so show the real one.
+async function showShortcut() {
+  const hint = [...document.querySelectorAll('small')].find((el) => el.textContent.includes('Alt+Shift+T'));
+  if (!hint) return;
+  try {
+    const cmd = (await browser.commands.getAll()).find((c) => c.name === 'copy-transcript');
+    if (!cmd) return;
+    hint.textContent = cmd.shortcut
+      ? `Next to Subscribe. ${cmd.shortcut} works either way`
+      : "Next to Subscribe. Pick a copy key in the browser's shortcut settings";
+  } catch { /* keep the default text */ }
+}
+
 browser.storage.local.get(YTT_DEFAULTS).then((s) => {
   current = s;
   render();
   setupPower();
+  showShortcut();
 });

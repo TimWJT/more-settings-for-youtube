@@ -50,3 +50,13 @@ Use your normal profile (signed in to YouTube). Keep DevTools console open for e
 
 ## Transcript (regression)
 - [ ] Button by Subscribe, Alt+Shift+T, Shift-click: all copy; transcript panel never appears.
+
+## Chrome (2026-12-04)
+`python tools/build.py && python tools/test_chrome.py`: 64 checks pass in Chrome 158 on live YouTube, logged out
+(service worker starts, Transcript button copies with header and timestamps, popup transcript request, Shift+. to 2.5×,
+Shift+, back, remembered speed saved, 0-9 blocked, Shift+/ opens and closes, bigger theater, Alt+Shift+Y registered and its
+copy message works, all 38 popup switches/checkboxes reach the page, max speed, step, videos per row, text size,
+power off/on, other sites untouched, no popup errors).
+Not tested in Chrome: signed in, fullscreen features (a script can't enter fullscreen), pressing the real Alt+Shift+Y key
+(headless Chrome doesn't fire extension shortcuts; the message it sends was tested), the popup's Copy button on a video tab
+(the popup opened as a tab sees itself as the active tab; its request to the page was tested), Shorts pages, edge-of-screen mouse features.
