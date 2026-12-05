@@ -117,8 +117,17 @@ const TABS = [
 ];
 
 const $ = (id) => document.getElementById(id);
+const YT_ORIGINS = { origins: ['https://www.youtube.com/*'] };
 const save = (obj) => browser.storage.local.set(obj).catch(() => {});
 let current = { ...YTT_DEFAULTS };
+
+async function hasYouTubeAccess() {
+  try {
+    return await browser.permissions.contains(YT_ORIGINS);
+  } catch {
+    return true;
+  }
+}
 
 function h(tag, props = {}, ...kids) {
   const n = document.createElement(tag);
@@ -253,6 +262,9 @@ function copyBlock() {
     status.classList.remove('error');
     status.textContent = 'Getting transcript…';
     try {
+      if (!(await hasYouTubeAccess())) {
+        throw new Error('Site access for youtube.com is off. Click "Grant access" above.');
+      }
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       if (!tab?.url || !/^https:\/\/www\.youtube\.com\/(watch|shorts|live)/.test(tab.url)) {
         throw new Error('Open a YouTube video first.');
@@ -373,6 +385,25 @@ async function setupPower() {
   });
 }
 
+// ---------- host permission check (Firefox MV3 lets users revoke site access) ----------
+let permBar = null;
+async function setupPermissions() {
+  if (await hasYouTubeAccess()) return;
+  const btn = h('button', {
+    type: 'button', class: 'btn primary',
+    onclick: () => {
+      // Call permissions.request directly inside the click handler (Firefox user-gesture rule).
+      Promise.resolve(browser.permissions.request(YT_ORIGINS)).then((granted) => {
+        if (granted) { permBar?.remove(); permBar = null; }
+      }).catch(() => {});
+    },
+  }, 'Grant access');
+  permBar = h('div', { class: 'perm-bar', role: 'alert' },
+    h('span', {}, 'Site access for youtube.com is off. Grant access so settings and transcript copy work.'),
+    btn);
+  $('off-bar').before(permBar);
+}
+
 // The copy shortcut differs per browser (Chrome can't use Alt+Shift+T) and can be changed, so show the real one.
 async function showShortcut() {
   const hint = [...document.querySelectorAll('small')].find((el) => el.textContent.includes('Alt+Shift+T'));
@@ -389,6 +420,7 @@ async function showShortcut() {
 browser.storage.local.get(YTT_DEFAULTS).then((s) => {
   current = s;
   render();
+  setupPermissions();
   setupPower();
   showShortcut();
 });

@@ -13,14 +13,18 @@ One-click transcript copy, speed past 2×, keyboard fixes, a bigger theater mode
 
 The YouTube settings you wish it had. Turn on only what you want.
 
-- **Copy any transcript** in one click
-- **Speed past 2×**, beyond YouTube's limit
-- **Keyboard fixes**, like number keys no longer skipping around
+- **Copy any transcript** in one click: a Transcript button next to Subscribe, the popup, or Alt+Shift+T
+- **Speed past 2×**, beyond YouTube's limit, with Shift+. and Shift+,
+- **Keyboard fixes**, like number keys no longer jumping through the video and Shift+/ closing the shortcut list again
 - **Bigger theater mode** that fills the window
-- **Hide clutter** like Shorts and buttons you never use
+- **Hide clutter** like Shorts, the Create button, the bell and sidebar links you never use
+- **Video grid** controls: choose how many videos sit in a row on Home, Subscriptions and channels, and how big the text under them is
 - **Lighter YouTube** with fewer effects to draw
+- **Power button** that turns everything off at once
 
-No data collected. Not affiliated with YouTube or Google.
+No data collected. Settings stay in your browser. The only requests it makes are to youtube.com, to fetch the transcript of the video you're copying.
+
+Unofficial. Not made by or affiliated with YouTube or Google. YouTube is a trademark of Google LLC.
 
 ## Categories
 Appearance, Photos, Music & Videos
@@ -37,18 +41,20 @@ This add-on collects no data. Settings are stored in Firefox on your own compute
 (In the submission form, answer that it does not collect or transmit personal data. The manifest already declares `data_collection_permissions: none`.)
 
 ## Notes for the reviewer
-- No build step and no minified code. The files you upload are the source.
+- Version `1.0.21`. No build step and no minified code. The files you upload (`dist/firefox.zip`) are the plain source.
 - `page.js` runs in YouTube's page (manifest `world: "MAIN"`) so it can use the player's own controls (speed, captions, volume) and YouTube's transcript API. It builds all its UI with DOM methods, with no innerHTML.
 - To fetch a transcript, `page.js` reads YouTube's SAPISID cookie and builds the same SAPISIDHASH header YouTube's own page sends to `/youtubei/v1/`. The cookie and header only go to www.youtube.com, nowhere else.
-- `content.js` keeps the settings in `storage.local` and writes to the clipboard when you copy a transcript with Alt+Shift+T.
+- `content.js` runs in the isolated world: it owns `storage.local` settings, relays messages between the popup / `background.js` and `page.js`, and provides the `clipboardWrite` fallback (gated to a short window after a trusted Transcript button click or the Alt+Shift+T shortcut) when `page.js` cannot write to the clipboard directly.
 - `background.js` only handles the Alt+Shift+T shortcut.
+- `popup.js` checks `permissions.contains` for `https://www.youtube.com/*` and offers a "Grant access" button (`permissions.request`) if site access was revoked.
 - Permissions: `storage` for settings, `clipboardWrite` to copy transcripts, and access to www.youtube.com only.
 
-## Screenshots to take (1280×800 works well)
-1. A video page with the Transcript button next to Subscribe.
-2. The popup on the Playback tab.
-3. The popup on the Clean up tab.
-4. The "2.5×" speed label on a playing video.
+## Screenshots (1280×800)
+`screenshots/1-transcript.png`, `2-playback.png`, `3-cleanup.png`, `4-speedups.png`:
+1. Transcript tab & copy button.
+2. Playback tab (speed past 2×, keyboard fixes).
+3. Clean up tab (video grid, top bar, Shorts, sidebar).
+4. Speed-ups tab (no blur, no animations, no ambient glow).
 
 ---
 

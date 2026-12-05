@@ -44,8 +44,17 @@
   function setAnimations(off) {
     if (!viewTransition) return;
     try {
-      if (off) Object.defineProperty(Document.prototype, 'startViewTransition', { value: undefined, configurable: true, writable: true });
-      else Object.defineProperty(Document.prototype, 'startViewTransition', viewTransition);
+      if (off) {
+        try {
+          if (!delete Document.prototype.startViewTransition) {
+            Object.defineProperty(Document.prototype, 'startViewTransition', { value: undefined, configurable: true, writable: true });
+          }
+        } catch {
+          Object.defineProperty(Document.prototype, 'startViewTransition', { value: undefined, configurable: true, writable: true });
+        }
+      } else {
+        Object.defineProperty(Document.prototype, 'startViewTransition', viewTransition);
+      }
     } catch { /* ignore */ }
   }
   if (S.noAnimations) setAnimations(true);
@@ -732,7 +741,8 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   // (and only then) the wheel is swallowed, except inside the player's own menus (quality list etc.).
   // The listener is only attached in fullscreen, so normal scrolling never runs any of this code.
   function onFullscreenWheel(e) {
-    if (e.target?.closest?.('.ytp-popup, .ytp-settings-menu, .ytp-panel')) return;
+    const el = e.target instanceof Element ? e.target : e.target?.parentElement;
+    if (el?.closest('.ytp-popup, .ytp-settings-menu, .ytp-panel')) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   }
