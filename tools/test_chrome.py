@@ -196,7 +196,7 @@ def main():
         pop.click('#power'); pop.wait_for_timeout(500)
         c = cls()
         check('Power off: no ytt classes left, button gone', not [x for x in c if x.startswith('ytt-')]
-              and yt.locator('#ytt-bar').count() == 0 or not yt.locator('#ytt-bar').is_visible(), c)
+              and (yt.locator('#ytt-bar').count() == 0 or not yt.locator('#ytt-bar').is_visible()), c)
         check('Power off card shows', pop.locator('#off-bar').is_visible())
         pop.screenshot(path=str(ROOT / 'dist' / 'test-popup-off.png'))
         pop.click('#power'); pop.wait_for_timeout(500)

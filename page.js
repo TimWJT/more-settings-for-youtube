@@ -23,11 +23,19 @@
   try { Object.assign(S, knownOnly(JSON.parse(localStorage.getItem('ytp-settings') || '{}'))); } catch { /* ignore */ }
 
   // Voice search: remove the browser speech APIs before YouTube's code checks for them.
-  if (S.hideVoiceSearch) {
-    for (const k of ['SpeechRecognition', 'webkitSpeechRecognition']) {
-      try { Object.defineProperty(window, k, { value: undefined, configurable: true, writable: true }); } catch { /* ignore */ }
+  // Kept so they can be put back when the setting (or the whole add-on) is turned off.
+  const speechApis = ['SpeechRecognition', 'webkitSpeechRecognition']
+    .map((k) => [k, Object.getOwnPropertyDescriptor(window, k)])
+    .filter(([, d]) => d);
+  function setVoiceSearch(off) {
+    for (const [k, desc] of speechApis) {
+      try {
+        if (off) Object.defineProperty(window, k, { value: undefined, configurable: true, writable: true });
+        else Object.defineProperty(window, k, desc);
+      } catch { /* ignore */ }
     }
   }
+  if (S.hideVoiceSearch) setVoiceSearch(true);
 
   // No animations: YouTube skips all its page/theater view transitions when the browser
   // doesn't offer them, so hide the feature before YouTube's code checks.
@@ -113,15 +121,17 @@
   function request(name, payload, timeout = 5000) {
     return new Promise((resolve) => {
       const id = 'p' + ++reqSeq;
+      let t;
       const onReply = (e) => {
         let d; try { d = JSON.parse(e.detail); } catch { return; }
         if (d?.id !== id) return;
+        clearTimeout(t);
         document.removeEventListener('ytt:' + name + '-result', onReply);
         resolve(d);
       };
       document.addEventListener('ytt:' + name + '-result', onReply);
       emit(name, { ...payload, id });
-      setTimeout(() => { document.removeEventListener('ytt:' + name + '-result', onReply); resolve({ ok: false }); }, timeout);
+      t = setTimeout(() => { document.removeEventListener('ytt:' + name + '-result', onReply); resolve({ ok: false }); }, timeout);
     });
   }
 
@@ -455,6 +465,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     root.classList.toggle('ytt-g-members', !!S.hideGuideMemberships);
     root.classList.toggle('ytt-g-footer', !!S.hideGuideFooter);
     root.classList.toggle('ytt-g-explore', !!S.openGuideExplore);
+    setVoiceSearch(!!S.hideVoiceSearch);
     setAnimations(!!S.noAnimations);
     openExplore();
     tagGuide();
@@ -496,6 +507,9 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   }
 
   // ---------- speed ----------
+  let speedAppliedFor = null;
+  let lastAutoApply = 0;
+
   function saveSpeed(r) {
     S.lastSpeed = r;
     clearTimeout(saveTimer);
@@ -510,7 +524,11 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     if (r <= 2 && player?.setPlaybackRate) { try { player.setPlaybackRate(r); } catch { /* ignore */ } }
     v.playbackRate = r;
     if (show) osd(`${r}×`);
-    if (persist && S.rememberSpeed) saveSpeed(r);
+    if (persist && S.rememberSpeed) {
+      const id = videoId();
+      if (id) speedAppliedFor = id;
+      saveSpeed(r);
+    }
   }
 
   function changeSpeed(dir) {
@@ -542,8 +560,6 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   let lastUpPress = 0;
 
   // Re-apply remembered speed when a new video starts (not during ads).
-  let speedAppliedFor = null;
-  let lastAutoApply = 0;
   document.addEventListener('playing', (e) => {
     const v = e.target;
     if (!(v instanceof HTMLVideoElement) || !S.rememberSpeed) return;
@@ -565,7 +581,12 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     if (v.closest('.html5-video-player')?.classList.contains('ad-showing')) return;
     // No video id = home/search page, i.e. a hover preview: don't let it overwrite the saved speed.
     const id = videoId();
-    if (!id || Date.now() - lastAutoApply < 1500 || speedAppliedFor !== id) return;
+    if (!id || Date.now() - lastAutoApply < 1500) return;
+    if (speedAppliedFor !== id) {
+      // Ignore YouTube's initial 1x rate on load before playing fires; accept an explicit non-1x choice.
+      if (v.playbackRate === 1) return;
+      speedAppliedFor = id;
+    }
     saveSpeed(round2(v.playbackRate));
   }, true);
 
@@ -636,7 +657,8 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     if (e.code === 'KeyC') { stop(e); toggleCaptions(player); return true; }
     if (e.code === 'KeyM') { stop(e); toggleMute(player); return true; }
     // Arrow keys only change volume when the video has focus (otherwise they scroll the page).
-    if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && player.contains(e.target)) {
+    if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && player.contains(e.target) &&
+        !e.target?.closest?.('.ytp-popup, .ytp-settings-menu, .ytp-panel')) {
       stop(e);
       changeVolume(player, e.code === 'ArrowUp' ? 5 : -5);
       return true;
@@ -715,7 +737,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     e.stopImmediatePropagation();
   }
   function updateFullscreen() {
-    const fs = !!document.fullscreenElement;
+    const fs = !!document.fullscreenElement && S.enabled !== false;
     fsCornerTop = null;
     document.documentElement.classList.toggle('ytt-fs', fs);
     const want = fs && !!(S.fsNoScroll || S.fsHideMoreVideos);
@@ -958,7 +980,8 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
       if (text) into.set(ts + '|' + text, { ms: parseTs(ts), text });
     }
   }
-  async function scrapePanel() {
+  async function scrapePanel(id) {
+    if (videoId() !== id) throw new Error('video changed');
     const found = new Map();
     readRows(found);
     if (!found.size) return [];
@@ -969,9 +992,11 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
       const start = scroller.scrollTop;
       let still = 0;
       for (let i = 0; i < 150 && still < 4; i++) {
+        if (videoId() !== id) throw new Error('video changed');
         const before = found.size;
         scroller.scrollBy(0, 800);
         await sleep(120);
+        if (videoId() !== id) throw new Error('video changed');
         readRows(found);
         still = found.size === before ? still + 1 : 0;
       }
@@ -985,7 +1010,13 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   const HIDE_PANEL_CSS = `${PANEL}{position:fixed !important;left:0 !important;top:0 !important;width:400px !important;
     height:800px !important;opacity:0 !important;pointer-events:none !important;z-index:-1 !important}`;
   const panelOpen = () => !!document.querySelector(`${PANEL}[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]`);
-  const waitForRows = async () => { for (let i = 0; i < 40 && !document.querySelector(SEG_SEL); i++) await sleep(150); };
+  const waitForRows = async (id) => {
+    for (let i = 0; i < 40 && !document.querySelector(SEG_SEL); i++) {
+      if (videoId() !== id) throw new Error('video changed');
+      await sleep(150);
+    }
+    if (videoId() !== id) throw new Error('video changed');
+  };
 
   function closePanel() {
     const panel = document.querySelector(`${PANEL}[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]`);
@@ -1004,13 +1035,21 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     }));
   }
 
-  async function viaPanel() {
+  let panelQueue = Promise.resolve();
+  function viaPanel(id) {
+    const job = panelQueue.then(() => viaPanelInner(id));
+    panelQueue = job.catch(() => {});
+    return job;
+  }
+
+  async function viaPanelInner(id) {
+    if (videoId() !== id) throw new Error('video changed');
     // Hide it straight away (even if it was already open) and always close it afterwards.
     const hide = addStyle('ytt-hide-panel', HIDE_PANEL_CSS);
     if (panelOpen()) {
       try {
-        await waitForRows();
-        const segs = await scrapePanel();
+        await waitForRows(id);
+        const segs = await scrapePanel(id);
         if (!segs.length) throw new Error('transcript panel did not load');
         return segs;
       } finally {
@@ -1033,10 +1072,11 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
           document.querySelector('ytd-watch-metadata #description-inline-expander #collapse, ytd-text-inline-expander #collapse')?.click();
         }
       }
+      if (videoId() !== id) throw new Error('video changed');
       if (!btn) throw new Error('this video has no transcript');
       btn.click();
-      await waitForRows();
-      const segs = await scrapePanel();
+      await waitForRows(id);
+      const segs = await scrapePanel(id);
       if (!segs.length) throw new Error('transcript panel did not load');
       return segs;
     } finally {
@@ -1120,8 +1160,11 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   // ---------- toast ----------
   let toastTimer;
   function toast(msg) {
+    const host = document.fullscreenElement || document.body;
+    if (!host) return;
     let t = document.getElementById('ytt-toast');
-    if (!t) { t = el('div', { id: 'ytt-toast', class: 'ytt-toast', role: 'status', 'aria-live': 'polite' }); document.body.appendChild(t); }
+    if (!t) t = el('div', { id: 'ytt-toast', class: 'ytt-toast', role: 'status', 'aria-live': 'polite' });
+    if (t.parentNode !== host) host.appendChild(t);
     t.replaceChildren(msg);
     t.classList.add('show');
     clearTimeout(toastTimer);
@@ -1140,8 +1183,10 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   }
 
   const copyTranscript = (timestamps = S.includeTimestamps) => run(async () => {
+    const id = videoId();
     let text, words;
     try { ({ text, words } = await buildText({ timestamps })); } catch (err) { emit('copy-done'); throw err; }
+    if (videoId() !== id) { emit('copy-done'); throw new Error('video changed'); }
     await copyText(text);
     toast(`Transcript copied · ${words.toLocaleString()} words`);
   });
@@ -1190,23 +1235,29 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   // Rows without an icon (subscribed channels) get an empty tag once YouTube has filled them in, so they're skipped next time.
   function tagGuide() {
     if (S.hideGuideShorts || S.hideGuideYourChannel) {
-      for (const row of document.querySelectorAll('ytd-guide-entry-renderer:not([ytt-icon]), ytd-mini-guide-entry-renderer:not([ytt-icon])')) {
-        if (row.data) row.setAttribute('ytt-icon', row.data.icon?.iconType || '');
+      for (const root of [document.getElementById('guide'), document.querySelector('ytd-mini-guide-renderer')]) {
+        if (!root) continue;
+        for (const row of root.querySelectorAll('ytd-guide-entry-renderer:not([ytt-icon]), ytd-mini-guide-entry-renderer:not([ytt-icon])')) {
+          if (row.data) row.setAttribute('ytt-icon', row.data.icon?.iconType || '');
+        }
       }
     }
     if (S.hideCreate) {
-      for (const btn of document.querySelectorAll('ytd-masthead #buttons > ytd-button-renderer:not([ytt-role]), ytd-masthead #buttons > ytd-topbar-menu-button-renderer:not([ytt-role])')) {
-        if (!btn.data) continue;
-        const d = btn.data;
-        const icon = String(d.icon?.iconType || d.iconName || '').toUpperCase();
-        const tid = String(d.targetId || '').toLowerCase();
-        const isSignIn = !!(d.navigationEndpoint?.signInEndpoint || d.onTap?.innertubeCommand?.signInEndpoint || btn.querySelector('a[href]'));
-        const isCreate = !isSignIn && (
-          /^(ADD|VIDEO_CALL|CREATE|UPLOAD)/.test(icon) ||
-          tid.includes('create') ||
-          (btn.tagName === 'YTD-BUTTON-RENDERER' && !!btn.querySelector('button'))
-        );
-        btn.setAttribute('ytt-role', isCreate ? 'create' : '');
+      const buttons = document.querySelector('ytd-masthead #buttons');
+      if (buttons) {
+        for (const btn of buttons.querySelectorAll(':scope > ytd-button-renderer:not([ytt-role]), :scope > ytd-topbar-menu-button-renderer:not([ytt-role])')) {
+          if (!btn.data) continue;
+          const d = btn.data;
+          const icon = String(d.icon?.iconType || d.iconName || '').toUpperCase();
+          const tid = String(d.targetId || '').toLowerCase();
+          const isSignIn = !!(d.navigationEndpoint?.signInEndpoint || d.onTap?.innertubeCommand?.signInEndpoint || btn.querySelector('a[href]'));
+          const isCreate = !isSignIn && (
+            /^(ADD|VIDEO_CALL|CREATE|UPLOAD)/.test(icon) ||
+            tid.includes('create') ||
+            (btn.tagName === 'YTD-BUTTON-RENDERER' && !!btn.querySelector('button'))
+          );
+          btn.setAttribute('ytt-role', isCreate ? 'create' : '');
+        }
       }
     }
   }

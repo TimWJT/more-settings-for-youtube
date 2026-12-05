@@ -117,7 +117,7 @@ const TABS = [
 ];
 
 const $ = (id) => document.getElementById(id);
-const save = (obj) => browser.storage.local.set(obj);
+const save = (obj) => browser.storage.local.set(obj).catch(() => {});
 let current = { ...YTT_DEFAULTS };
 
 function h(tag, props = {}, ...kids) {
@@ -259,7 +259,21 @@ function copyBlock() {
       }
       const res = await browser.tabs.sendMessage(tab.id, { type: 'getTranscript', timestamps });
       if (!res?.ok) throw new Error(`Couldn't get the transcript: ${res?.error || 'no reply, try reloading the page'}.`);
-      await navigator.clipboard.writeText(res.text);
+      try {
+        await navigator.clipboard.writeText(res.text);
+      } catch {
+        const prev = document.activeElement;
+        const ta = document.createElement('textarea');
+        ta.value = res.text;
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0';
+        document.body.appendChild(ta);
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch { ok = false; }
+        ta.remove();
+        prev?.focus?.({ preventScroll: true });
+        if (!ok) throw new Error('Clipboard was blocked, try again.');
+      }
       status.textContent = `Copied · ${res.words.toLocaleString()} words`;
     } catch (err) {
       status.classList.add('error');
@@ -314,6 +328,8 @@ function render() {
     if (i < 0) return;
     if (e.key === 'ArrowRight') selectTab(ids[(i + 1) % ids.length], true);
     else if (e.key === 'ArrowLeft') selectTab(ids[(i - 1 + ids.length) % ids.length], true);
+    else if (e.key === 'Home') selectTab(ids[0], true);
+    else if (e.key === 'End') selectTab(ids[ids.length - 1], true);
     else return;
     e.preventDefault();
   });

@@ -13,7 +13,7 @@
 
   // Only send settings once the stored ones are loaded, so page.js never gets plain defaults.
   let loaded = false;
-  browser.storage.local.get(YTT_DEFAULTS).then((s) => { settings = { ...settings, ...s }; loaded = true; push(); });
+  browser.storage.local.get(YTT_DEFAULTS).then((s) => { settings = { ...settings, ...s }; loaded = true; push(); }).catch(() => {});
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
     for (const k in changes) settings[k] = changes[k].newValue ?? YTT_DEFAULTS[k];
@@ -46,17 +46,24 @@
     const v = Number(d?.lastSpeed);
     if (settings.enabled === false || !settings.rememberSpeed) return;
     if (Date.now() - userActedAt > 5000) return; // speed only changes after you press a key or click
-    if (v >= 0.0625 && v <= 16) browser.storage.local.set({ lastSpeed: v });
+    if (v >= 0.0625 && v <= 16) browser.storage.local.set({ lastSpeed: v }).catch(() => {});
   });
 
   // page.js couldn't write the clipboard itself (user-gesture expired): do it with our permission.
   document.addEventListener('ytt:copy', async (e) => {
     const d = parse(e);
-    if (!d || typeof d.text !== 'string' || d.text.length > 5_000_000) return;
+    if (!d || typeof d.text !== 'string' || d.text.length > 5_000_000) {
+      if (d?.id && copyAllowedUntil >= Date.now()) {
+        copyAllowedUntil = 0;
+        emit('copy-result', { id: d.id, ok: false });
+      }
+      return;
+    }
     if (settings.enabled === false || Date.now() > copyAllowedUntil) { emit('copy-result', { id: d.id, ok: false }); return; }
     copyAllowedUntil = 0; // one copy per click or shortcut
     let ok = false;
     try { await navigator.clipboard.writeText(d.text); ok = true; } catch {
+      const prev = document.activeElement;
       const ta = document.createElement('textarea');
       ta.value = d.text;
       ta.style.cssText = 'position:fixed;left:-9999px;top:0';
@@ -64,6 +71,7 @@
       ta.select();
       try { ok = document.execCommand('copy'); } catch { ok = false; }
       ta.remove();
+      prev?.focus?.({ preventScroll: true });
     }
     emit('copy-result', { id: d.id, ok });
   });
