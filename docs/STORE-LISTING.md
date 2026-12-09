@@ -41,7 +41,7 @@ This add-on collects no data. Settings are stored in Firefox on your own compute
 (In the submission form, answer that it does not collect or transmit personal data. The manifest already declares `data_collection_permissions: none`.)
 
 ## Notes for the reviewer
-- Version `1.0.23`. No build step and no minified code. The files you upload (`dist/firefox.zip`) are the plain source.
+- Version `1.0.23`. No build step and no minified code. The files you upload (`releases/<version>/firefox.zip`) are the plain source.
 - `page.js` runs in YouTube's page (manifest `world: "MAIN"`) so it can use the player's own controls (speed, captions, volume) and YouTube's transcript API. It builds all its UI with DOM methods, with no innerHTML.
 - To fetch a transcript, `page.js` reads YouTube's SAPISID cookie (or `__Secure-3PAPISID`, whichever comes first in `document.cookie`) and builds the same SAPISIDHASH header YouTube's own page sends to `/youtubei/v1/`. The cookie and header only go to www.youtube.com, nowhere else.
 - `content.js` runs in the isolated world: it owns `storage.local` settings, relays messages between the popup / `background.js` and `page.js`, and provides the `clipboardWrite` fallback (gated to a short window after a trusted Transcript button click or the Alt+Shift+T shortcut) when `page.js` cannot write to the clipboard directly.
@@ -74,7 +74,7 @@ No build step. The zip is plain, unminified source. No remote code is loaded and
 
 # Chrome Web Store
 
-Paste these into the Chrome Web Store developer dashboard (https://chrome.google.com/webstore/devconsole). Upload `dist/chrome.zip` (build it with `python tools/build.py`).
+Paste these into the Chrome Web Store developer dashboard (https://chrome.google.com/webstore/devconsole). Upload `releases/<version>/chrome.zip` (build it with `python tools/build.py`).
 
 The Chrome build's copy shortcut is **Alt+Shift+Y**, because Chrome keeps Alt+Shift+T for itself (it jumps to the toolbar) and won't give it to an extension. Firefox keeps Alt+Shift+T. The popup shows whichever key is set.
 

@@ -49,11 +49,11 @@ Open an issue on the [Issues page](https://github.com/TimWJT/more-settings-for-y
 ## For developers
 
 - Run from source: open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…** and pick `manifest.json`. Reload any open YouTube tabs.
-- Build both packages: `python tools/build.py` writes `dist/firefox.zip` and `dist/chrome.zip` (plus `dist/chrome/` for Chrome's **Load unpacked**). Same code; only Chrome's `manifest.json` differs (no Firefox-only keys, PNG icons from `icons/`, background as a service worker, a shorter description, copy key Alt+Shift+Y). `settings.js` and `background.js` map `browser` to `chrome`. The files left out are listed in `web-ext-config.mjs`.
+- Build both packages: `python tools/build.py` writes `releases/<version>/firefox.zip` and `releases/<version>/chrome.zip` (plus `dist/chrome/` for Chrome's **Load unpacked**). Same code; only Chrome's `manifest.json` differs (no Firefox-only keys, PNG icons from `icons/`, background as a service worker, a shorter description, copy key Alt+Shift+Y). `settings.js` and `background.js` map `browser` to `chrome`. The files left out are listed in `web-ext-config.mjs`.
 - Test the Chrome build: `python tools/test_chrome.py` loads `dist/chrome` into Chrome with a throwaway profile and checks the transcript copy, speed keys, 0-9 block, Shift+/, theater, every popup switch and the power button on live YouTube (logged out). `python tools/store_shots.py` makes the Chrome Web Store screenshots.
 - Files: `page.js` runs in YouTube's page (keys, speed, theater, transcript, button). `background.js` handles Alt+Shift+T. `content.js` bridges settings storage, clipboard and the popup. `settings.js` holds the defaults (`page.js` has its own copy; keep them in sync).
 - The transcript is fetched four ways, falling back in order: YouTube's transcript API, the caption file the player already downloaded, the player's caption track, then YouTube's own transcript panel opened off-screen. The browser console (F12) logs which one worked.
-- Design notes are in [NOTES.md](NOTES.md) and test steps in [TESTING.md](TESTING.md).
+- Design notes are in [docs/NOTES.md](docs/NOTES.md) and test steps in [docs/TESTING.md](docs/TESTING.md).
 
 ## Licence
 
