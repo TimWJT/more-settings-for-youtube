@@ -41,7 +41,7 @@ This add-on collects no data. Settings are stored in Firefox on your own compute
 (In the submission form, answer that it does not collect or transmit personal data. The manifest already declares `data_collection_permissions: none`.)
 
 ## Notes for the reviewer
-- Version `1.0.22`. No build step and no minified code. The files you upload (`dist/firefox.zip`) are the plain source.
+- Version `1.0.23`. No build step and no minified code. The files you upload (`dist/firefox.zip`) are the plain source.
 - `page.js` runs in YouTube's page (manifest `world: "MAIN"`) so it can use the player's own controls (speed, captions, volume) and YouTube's transcript API. It builds all its UI with DOM methods, with no innerHTML.
 - To fetch a transcript, `page.js` reads YouTube's SAPISID cookie (or `__Secure-3PAPISID`, whichever comes first in `document.cookie`) and builds the same SAPISIDHASH header YouTube's own page sends to `/youtubei/v1/`. The cookie and header only go to www.youtube.com, nowhere else.
 - `content.js` runs in the isolated world: it owns `storage.local` settings, relays messages between the popup / `background.js` and `page.js`, and provides the `clipboardWrite` fallback (gated to a short window after a trusted Transcript button click or the Alt+Shift+T shortcut) when `page.js` cannot write to the clipboard directly.
@@ -51,19 +51,18 @@ This add-on collects no data. Settings are stored in Firefox on your own compute
 - `popup.js` checks `permissions.contains` for `https://www.youtube.com/*` and offers a "Grant access" button (`permissions.request`) if site access was revoked.
 - Permissions: `storage` for settings, `clipboardWrite` to copy transcripts, and access to www.youtube.com only.
 
-## Release notes (1.0.22)
+## Release notes (1.0.23)
 Paste into the version's "Release notes" field on AMO (and "What's new" on the Chrome Web Store).
 
-- The popup fits its window again: no sideways scrolling, and long labels wrap instead of spilling over.
 - Switch labels now say what they do, like "Hide Shorts tab" and "Remove blur".
-- Turning the add-on off no longer asks you to reload. Voice search and everything else come back straight away.
-- With the add-on off, it now leaves voice search and YouTube's page animations alone from the moment a page loads, and does no work when you move between pages.
+- Turning voice search back on or off no longer asks you to reload. The mic comes back straight away.
 - "Hide more videos" only acts in fullscreen, as its card says. Outside fullscreen the suggested videos grid works as normal.
 - Fixed a rare start-up error that could stop settings applying on a page.
+- Changing speed no longer makes every open YouTube tab redo all its settings.
 - Needs Firefox 140 or later.
 
-## Notes to reviewer (1.0.22)
-No build step. The zip is plain, unminified source. No remote code, no data collected, no new permissions. Changes since 1.0.21: `page.js` declares two variables earlier (a start-up ordering fix), skips voice search and view-transition changes and `yt-navigate-finish` work while the add-on is off, scopes one CSS rule to fullscreen, and skips re-applying settings when only the remembered speed changed. `popup.js`/`popup.css`/`popup.html`: relabelled switches, layout fixes, and the off card's Reload button removed. `manifest.json`: `strict_min_version` raised to 140.0 (Android 142.0) for `data_collection_permissions`.
+## Notes to reviewer (1.0.23)
+No build step. The zip is plain, unminified source. No remote code, no data collected, no new permissions. Changes since 1.0.22: `page.js` declares two variables earlier (a start-up ordering fix), scopes one CSS rule to fullscreen, and skips re-applying settings when only the remembered speed changed. `popup.js`/`popup.css`/`popup.html`: relabelled switches and the off card's Reload button removed. `manifest.json`: `strict_min_version` raised to 140.0 (Android 142.0) for `data_collection_permissions`.
 
 ## Screenshots (1280×800)
 `screenshots/1-transcript.png`, `2-playback.png`, `3-cleanup.png`, `4-speedups.png`:
