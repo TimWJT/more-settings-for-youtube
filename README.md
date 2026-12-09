@@ -1,10 +1,8 @@
 # More Settings for YouTube
 
-A Firefox add-on that adds the settings YouTube doesn't give you: one-click transcript copy, speeds past 2×, keyboard fixes, a bigger theater mode and less clutter.
+A Firefox and Chrome extension that adds the settings YouTube doesn't give you: one-click transcript copy, speeds past 2×, keyboard fixes, a bigger theater mode and less clutter.
 
-<!-- TODO once it's live on the Chrome Web Store: say "A Firefox and Chrome extension", add the Chrome install link, note Chrome's copy key is Alt+Shift+Y (Chrome keeps Alt+Shift+T for itself), and change "stored in Firefox" / "Firefox version" below to "browser". -->
-
-**[Install from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/more-settings-for-youtube/)** (Firefox 140 or later)
+**[Install from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/more-settings-for-youtube/)** (Firefox 140 or later) · **[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/chjdhoomifdfeolfajonpjgdcklnnnde)**
 
 ![Transcript button next to Subscribe](screenshots/1-transcript.png)
 
