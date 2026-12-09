@@ -9,7 +9,7 @@ Use your normal profile (signed in to YouTube). Keep DevTools console open for e
 - [ ] Every switch saves: flip it, close popup, reopen, still flipped.
 - [ ] Max speed −/+ stops at 1× and 16×; step dropdown saves.
 - [ ] Copy transcript / Without timestamps from the popup works; on a non-video tab says "Open a YouTube video first."
-- [ ] Power button off: everything on YouTube goes back to normal (no Transcript button, keys and speed are YouTube's own), the popup greys out and says "Off. Nothing is changed on YouTube." With No voice search on, a Reload button shows. Power on again: all back.
+- [ ] Power button off: everything on YouTube goes back to normal (no Transcript button, keys and speed are YouTube's own), the popup greys out and says "Off. Nothing is changed on YouTube." No Reload button: the mic comes back without one. Power on again: all back.
 - [ ] Power off, then Alt+Shift+T on a video: nothing is copied.
 
 ## Speed

@@ -237,8 +237,6 @@ select option { background: #222; }
 }
 .off-bar[hidden] { display: none; }
 .off-bar span { flex: 1; }
-.off-bar .reload-btn { min-height: 34px; padding: 0 12px; font-size: 13px; white-space: nowrap; }
-.off-bar .reload-btn[hidden] { display: none; }
 body.off #rest { opacity: .35; filter: grayscale(1); transition: opacity .15s ease-out; }
 
 /* Missing YouTube host permission (e.g. revoked in Firefox MV3) */

@@ -4,7 +4,7 @@ A Firefox add-on that adds the settings YouTube doesn't give you: one-click tran
 
 <!-- TODO once it's live on the Chrome Web Store: say "A Firefox and Chrome extension", add the Chrome install link, note Chrome's copy key is Alt+Shift+Y (Chrome keeps Alt+Shift+T for itself), and change "stored in Firefox" / "Firefox version" below to "browser". -->
 
-**[Install from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/more-settings-for-youtube/)** (Firefox 128 or later)
+**[Install from Firefox Add-ons](https://addons.mozilla.org/firefox/addon/more-settings-for-youtube/)** (Firefox 140 or later)
 
 ![Transcript button next to Subscribe](screenshots/1-transcript.png)
 
@@ -19,8 +19,9 @@ Every feature is a switch in the toolbar popup (titled "YouTube Settings"). Turn
 - **Copy any transcript**: a Transcript button next to Subscribe copies it with timestamps. Shift-click copies it without. You can also copy from the popup or with Alt+Shift+T.
 - **Speed past 2×**, up to your own maximum (default 2.5×, up to 16×), with an on-screen speed label. Speed is remembered between videos.
 - **Keyboard fixes**: number keys no longer jump through the video, V no longer opens the suggested videos grid, and C, arrow keys and M no longer pop up the progress bar.
-- **Bigger theater mode** that fills the browser window under YouTube's header.
-- **Hide clutter**: Shorts, end-of-video suggestions, the channel logo on the video, the Create button, the notifications bell, voice search and sidebar items (each its own switch).
+- **Bigger theater mode** that fills the browser window under YouTube's header. With "Reset each video" on, each new video starts in normal view: the add-on sets YouTube's own `wide` cookie (which remembers theater mode) back to 0.
+- **Videos per row** (2 to 8) on Home, Subscriptions and channel pages, and **Text size** for the titles, channels and views under those videos.
+- **Hide clutter**: Shorts, end-of-video suggestions, the channel logo on the video, the Create button, the notifications bell, voice search and sidebar items (each its own switch). While the add-on is on, YouTube's own promo banners in the feed ("Get YouTube Premium" and similar) are always hidden.
 - **Lighter YouTube**: no see-through blur, no animations and no ambient glow behind the video.
 - **Calm fullscreen**: no scrolling, no "more videos" grid and no like/share buttons.
 
@@ -36,8 +37,9 @@ Every feature is a switch in the toolbar popup (titled "YouTube Settings"). Turn
 
 - Collects no data. Settings are stored in your browser on your own computer.
 - Only runs on www.youtube.com.
+- The only cookie it writes is YouTube's own `wide` cookie (theater mode on or off), and only when "Reset each video" is on.
 - The only network requests go to youtube.com, when you copy a transcript, to fetch that video's transcript. To sign
-  that request the same way YouTube's own page does, it reads YouTube's login cookie (SAPISID) on youtube.com. The
+  that request the same way YouTube's own page does, it reads YouTube's login cookie (SAPISID or `__Secure-3PAPISID`, whichever it finds first) on youtube.com. The
   cookie and the transcript are never stored or sent anywhere else.
 
 ## Report a problem

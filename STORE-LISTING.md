@@ -17,7 +17,7 @@ The YouTube settings you wish it had. Turn on only what you want.
 - **Speed past 2×**, beyond YouTube's limit, with Shift+. and Shift+,
 - **Keyboard fixes**, like number keys no longer jumping through the video and Shift+/ closing the shortcut list again
 - **Bigger theater mode** that fills the window
-- **Hide clutter** like Shorts, the Create button, the bell and sidebar links you never use
+- **Hide clutter** like Shorts, the Create button, the bell and sidebar links you never use. YouTube's own promo banners in the feed are always hidden while it's on
 - **Video grid** controls: choose how many videos sit in a row on Home, Subscriptions and channels, and how big the text under them is
 - **Lighter YouTube** with fewer effects to draw
 - **Power button** that turns everything off at once
@@ -36,18 +36,34 @@ youtube, transcript, playback speed, keyboard shortcuts, theater mode, shorts
 Email or website: add your own if you want people to be able to reach you.
 
 ## Privacy
-This add-on collects no data. Settings are stored in Firefox on your own computer. The only network requests are to youtube.com, made when you copy a transcript, to fetch that video's transcript.
+This add-on collects no data. Settings are stored in Firefox on your own computer. The only network requests are to youtube.com, made when you copy a transcript, to fetch that video's transcript. To sign that request the way YouTube's own page does, it reads YouTube's login cookie (SAPISID or `__Secure-3PAPISID`); it is never stored or sent anywhere but youtube.com. With "Reset each video" on, it sets YouTube's own `wide` cookie (theater mode) back to 0 so new videos open in normal view.
 
 (In the submission form, answer that it does not collect or transmit personal data. The manifest already declares `data_collection_permissions: none`.)
 
 ## Notes for the reviewer
-- Version `1.0.21`. No build step and no minified code. The files you upload (`dist/firefox.zip`) are the plain source.
+- Version `1.0.22`. No build step and no minified code. The files you upload (`dist/firefox.zip`) are the plain source.
 - `page.js` runs in YouTube's page (manifest `world: "MAIN"`) so it can use the player's own controls (speed, captions, volume) and YouTube's transcript API. It builds all its UI with DOM methods, with no innerHTML.
-- To fetch a transcript, `page.js` reads YouTube's SAPISID cookie and builds the same SAPISIDHASH header YouTube's own page sends to `/youtubei/v1/`. The cookie and header only go to www.youtube.com, nowhere else.
+- To fetch a transcript, `page.js` reads YouTube's SAPISID cookie (or `__Secure-3PAPISID`, whichever comes first in `document.cookie`) and builds the same SAPISIDHASH header YouTube's own page sends to `/youtubei/v1/`. The cookie and header only go to www.youtube.com, nowhere else.
 - `content.js` runs in the isolated world: it owns `storage.local` settings, relays messages between the popup / `background.js` and `page.js`, and provides the `clipboardWrite` fallback (gated to a short window after a trusted Transcript button click or the Alt+Shift+T shortcut) when `page.js` cannot write to the clipboard directly.
 - `background.js` only handles the Alt+Shift+T shortcut.
+- Cookie writes: only YouTube's own `wide` cookie (theater mode remembered), set to `0` when the "Reset each video" setting is on, so a new page load starts in normal view.
+- Always on while the add-on is on: a CSS rule hides YouTube's own promo banners in the home feed (`ytd-statement-banner-renderer`, `ytd-banner-promo-renderer`, `ytd-brand-video-singleton-renderer`).
 - `popup.js` checks `permissions.contains` for `https://www.youtube.com/*` and offers a "Grant access" button (`permissions.request`) if site access was revoked.
 - Permissions: `storage` for settings, `clipboardWrite` to copy transcripts, and access to www.youtube.com only.
+
+## Release notes (1.0.22)
+Paste into the version's "Release notes" field on AMO (and "What's new" on the Chrome Web Store).
+
+- The popup fits its window again: no sideways scrolling, and long labels wrap instead of spilling over.
+- Switch labels now say what they do, like "Hide Shorts tab" and "Remove blur".
+- Turning the add-on off no longer asks you to reload. Voice search and everything else come back straight away.
+- With the add-on off, it now leaves voice search and YouTube's page animations alone from the moment a page loads, and does no work when you move between pages.
+- "Hide more videos" only acts in fullscreen, as its card says. Outside fullscreen the suggested videos grid works as normal.
+- Fixed a rare start-up error that could stop settings applying on a page.
+- Needs Firefox 140 or later.
+
+## Notes to reviewer (1.0.22)
+No build step. The zip is plain, unminified source. No remote code, no data collected, no new permissions. Changes since 1.0.21: `page.js` declares two variables earlier (a start-up ordering fix), skips voice search and view-transition changes and `yt-navigate-finish` work while the add-on is off, scopes one CSS rule to fullscreen, and skips re-applying settings when only the remembered speed changed. `popup.js`/`popup.css`/`popup.html`: relabelled switches, layout fixes, and the off card's Reload button removed. `manifest.json`: `strict_min_version` raised to 140.0 (Android 142.0) for `data_collection_permissions`.
 
 ## Screenshots (1280×800)
 `screenshots/1-transcript.png`, `2-playback.png`, `3-cleanup.png`, `4-speedups.png`:
@@ -74,7 +90,7 @@ The YouTube settings you wish it had. Turn on only what you want.
 • Speed past 2×, beyond YouTube's limit, with Shift+. and Shift+,
 • Keyboard fixes, like number keys no longer jumping through the video and Shift+/ closing the shortcut list again
 • A bigger theater mode that fills the window
-• Hide clutter like Shorts, the Create button, the bell and sidebar links you never use
+• Hide clutter like Shorts, the Create button, the bell and sidebar links you never use. YouTube's own promo banners in the feed are always hidden while it's on
 • Choose how many videos sit in a row on Home, and how big the text under them is
 • A lighter YouTube with fewer effects to draw
 • A power button that turns everything off at once
@@ -118,7 +134,7 @@ The extension's scripts run on YouTube pages to add the Transcript button, the s
 
 **Are you using remote code?** No, I am not using remote code.
 
-**Data usage:** tick **Authentication information** and **Website content**. Chrome counts data the extension handles even if it never leaves the browser: to copy a transcript it reads YouTube's own login cookie (SAPISID) to sign the same captions request YouTube's page makes, and it reads the video's captions. Neither is stored or sent anywhere but youtube.com.
+**Data usage:** tick **Authentication information** and **Website content**. Chrome counts data the extension handles even if it never leaves the browser: to copy a transcript it reads YouTube's own login cookie (SAPISID or `__Secure-3PAPISID`) to sign the same captions request YouTube's page makes, and it reads the video's captions. Neither is stored or sent anywhere but youtube.com.
 
 Tick all three certifications:
 - I do not sell or transfer user data to third parties, outside of the approved use cases

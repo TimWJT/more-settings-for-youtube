@@ -9,7 +9,7 @@ const TABS = [
       { wide: true, title: 'Copy this video', copy: true },
       {
         wide: true,
-        switches: [['transcriptButton', 'Transcript button', 'Next to Subscribe. Alt+Shift+T works either way']],
+        switches: [['transcriptButton', 'Show Transcript button', 'Next to Subscribe. Alt+Shift+T works either way']],
         checks: [['includeTimestamps', 'Include timestamps'], ['includeHeader', 'Add title, channel and link']],
       },
     ],
@@ -31,9 +31,9 @@ const TABS = [
           ['quietKeys', 'Quiet C and volume', 'C, ↑ ↓ and M don\'t pop up the progress bar'],
           ['blockNumberSeek', 'Block 0–9', 'Number keys don\'t jump through the video'],
           ['blockVKey', 'Block V', 'V doesn\'t open the suggested videos grid'],
-          ['fixShortcutDialog', 'Shift+/ toggles', 'Press again to close the shortcut list'],
-          ['edgeHideControls', 'Mouse at the edge hides controls', 'Mouse at the far right: only small labels show'],
-          ['edgePauseIcon', 'Pause badge at the edge', 'Small ❚❚ in the corner while paused'],
+          ['fixShortcutDialog', 'Toggle shortcut list', 'Press Shift+/ again to close it'],
+          ['edgeHideControls', 'Hide controls at the edge', 'Mouse at the far right: only small labels show'],
+          ['edgePauseIcon', 'Show pause badge', 'Small ❚❚ in the corner, paused at the edge'],
         ],
       },
     ],
@@ -44,7 +44,7 @@ const TABS = [
       {
         title: 'Video',
         switches: [
-          ['bigTheater', 'Bigger theater', 'Video fills the window, nothing cut off'],
+          ['bigTheater', 'Enlarge theater', 'Video fills the window, nothing cut off'],
           ['resetTheater', 'Reset each video', 'New videos start in normal view'],
           ['hideWatermark', 'Hide channel logo', 'The Subscribe logo in the video\'s corner'],
           ['hideInfoCards', 'Hide info button', 'The (i) at the top right: "More from..."'],
@@ -55,8 +55,9 @@ const TABS = [
         title: 'Fullscreen',
         switches: [
           ['hideFullscreenActions', 'Hide side buttons', 'Like, dislike, comment, share, more'],
-          ['fsNoScroll', 'No scrolling', 'No scrollbar, and the page below stays put'],
-          ['fsHideMoreVideos', 'No more videos', 'Removes the video grid you get by scrolling down'],        ],
+          ['fsNoScroll', 'Block scrolling', 'No scrollbar, and the page below stays put'],
+          ['fsHideMoreVideos', 'Hide more videos', 'Removes the video grid you get by scrolling down'],
+        ],
       },
     ],
   },
@@ -69,7 +70,7 @@ const TABS = [
         switches: [
           ['hideCreate', 'Hide Create', ''],
           ['hideNotifications', 'Hide bell', 'Notifications'],
-          ['hideVoiceSearch', 'No voice search', 'Removes the mic', true],
+          ['hideVoiceSearch', 'Hide voice search', 'Removes the mic'],
         ],
       },
       {
@@ -82,16 +83,16 @@ const TABS = [
       {
         title: 'Sidebar',
         switches: [
-          ['hideGuideShorts', 'Shorts tab', ''],
-          ['hideGuideYourChannel', 'Your channel', ''],
-          ['hideGuideYourVideos', 'Your videos', ''],
-          ['hideGuideDownloads', 'Downloads', ''],
-          ['hideGuideMore', 'More from YouTube', 'The whole section'],
+          ['hideGuideShorts', 'Hide Shorts tab', ''],
+          ['hideGuideYourChannel', 'Hide Your channel', ''],
+          ['hideGuideYourVideos', 'Hide Your videos', ''],
+          ['hideGuideDownloads', 'Hide Downloads', ''],
+          ['hideGuideMore', 'Hide More from YouTube', 'The whole section'],
           ['openGuideExplore', 'Keep Explore open', 'All of it shows, no Show more / Show less'],
-          ['hideGuidePlayables', 'Playables', 'In Explore'],
-          ['hideGuideMemberships', 'Memberships', 'In Explore'],
-          ['hideGuideReportHistory', 'Report history', ''],
-          ['hideGuideFooter', 'Links at the bottom', 'About, Press, Terms, © Google'],
+          ['hideGuidePlayables', 'Hide Playables', 'In Explore'],
+          ['hideGuideMemberships', 'Hide Memberships', 'In Explore'],
+          ['hideGuideReportHistory', 'Hide Report history', ''],
+          ['hideGuideFooter', 'Hide bottom links', 'About, Press, Terms, © Google'],
         ],
       },
     ],
@@ -102,14 +103,14 @@ const TABS = [
       {
         title: 'Lighter drawing',
         switches: [
-          ['noBlur', 'No blur', 'Solid top bar, menus and player buttons'],
-          ['noAnimations', 'No animations', 'Theater and page changes are instant'],
+          ['noBlur', 'Remove blur', 'Solid top bar, menus and player buttons'],
+          ['noAnimations', 'Skip animations', 'Theater and page changes are instant'],
         ],
       },
       {
         title: 'Video',
         switches: [
-          ['noAmbient', 'No ambient glow', 'Also turn Ambient mode off in the video\'s ⚙ menu for the full saving'],
+          ['noAmbient', 'Remove ambient glow', 'Also turn Ambient mode off in the video\'s ⚙ menu for the full saving'],
         ],
       },
     ],
@@ -351,37 +352,22 @@ function render() {
 }
 
 // ---------- power button (whole add-on on/off) ----------
-async function setupPower() {
-  const startOn = current.enabled !== false;
-  let onYouTube = false;
-  try {
-    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    onYouTube = /^https:\/\/www\.youtube\.com\//.test(tab?.url || '');
-  } catch { /* ignore */ }
+// Every feature, voice search included (page.js puts the speech APIs back and drops the hide rule),
+// switches on and off on open pages straight away, so there's never a reload to ask for.
+function setupPower() {
   const show = (on) => {
     $('power').setAttribute('aria-checked', String(on));
     $('power').title = on ? 'Turn everything off' : 'Turn everything on';
     document.body.classList.toggle('off', !on);
     $('rest').inert = !on;
-    // Everything switches on/off straight away except "No voice search", which is set when the page
-    // loads, so offer a reload only when that one is in use.
-    const changed = on !== startOn && onYouTube && !!current.hideVoiceSearch;
-    $('off-msg').textContent = on
-      ? (changed ? 'Back on. Reload to finish turning it on.' : '')
-      : 'Off. Nothing is changed on YouTube.' + (changed ? ' Reload to finish turning it off.' : '');
-    $('off-reload').hidden = !changed;
-    $('off-bar').hidden = !$('off-msg').textContent;
+    $('off-msg').textContent = on ? '' : 'Off. Nothing is changed on YouTube.';
+    $('off-bar').hidden = on;
   };
-  show(startOn);
+  show(current.enabled !== false);
   $('power').addEventListener('click', () => {
     current.enabled = current.enabled === false;
     show(current.enabled);
     save({ enabled: current.enabled });
-  });
-  $('off-reload').addEventListener('click', async () => {
-    const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
-    if (tab?.id) await browser.tabs.reload(tab.id);
-    window.close();
   });
 }
 

@@ -189,8 +189,9 @@ html.ytt-fs .html5-video-player .ytp-fullscreen-button::after{content:"";positio
 /* Fullscreen: no page scrolling or scrollbar, and no "more videos" grid. */
 html.ytt-fs.ytt-fs-noscroll,html.ytt-fs.ytt-fs-noscroll body,html.ytt-fs.ytt-fs-noscroll ytd-app{
   overflow:hidden !important;scrollbar-width:none !important}
-/* The same grid holds the suggestions shown when a video ends (player gets .ended-mode), in any view. */
-html.ytt-fs-nomore .html5-video-player:not(.ended-mode) :is(.ytp-fullscreen-grid,.ytp-fullscreen-grid-expand-button,.ytp-fullscreen-grid-hover-overlay),
+/* The same grid holds the suggestions shown when a video ends (player gets .ended-mode), in any view.
+   "No more videos" is a fullscreen setting, so outside fullscreen the grid (e.g. opened with V) is left alone. */
+html.ytt-fs.ytt-fs-nomore .html5-video-player:not(.ended-mode) :is(.ytp-fullscreen-grid,.ytp-fullscreen-grid-expand-button,.ytp-fullscreen-grid-hover-overlay),
 html.ytt-end-hide .html5-video-player.ended-mode :is(.ytp-fullscreen-grid,.ytp-fullscreen-grid-expand-button,.ytp-fullscreen-grid-hover-overlay){
   display:none !important}
 
@@ -448,7 +449,11 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   let saveTimer;
   let atEdge = false; // mouse parked at the far right (see "mouse at the edge")
   let wheelBlocked = false; // fullscreen scroll lock is on (see "fullscreen")
+  let winWidth = window.innerWidth; // see "mouse at the edge"
+  let fsCornerTop = null; // updateFullscreen() resets it
+  let applied = false; // applySettings() has run (see the settings listener)
   function applySettings() {
+    applied = true;
     const root = document.documentElement;
     toggleStyle('ytt-shorts-feed', S.hideShortsFeed, shortsFeedCss);
     toggleStyle('ytt-shorts-search', S.hideShortsSearch, shortsSearchCss);
@@ -489,14 +494,18 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     clearWideCookie();
     ensureBar();
   }
+  // content.js sends every setting on every storage change, including each remembered-speed save
+  // (every speed key press, in every YouTube tab). Only redo the page when something else changed.
   document.addEventListener('ytt:settings', (e) => {
+    let changed = !applied;
     try {
       const incoming = knownOnly(JSON.parse(e.detail));
       if (saveTimer) delete incoming.lastSpeed; // a newer speed is waiting to be saved
+      for (const k in incoming) if (k !== 'lastSpeed' && incoming[k] !== S[k]) changed = true;
       Object.assign(S, incoming);
       localStorage.setItem('ytp-settings', JSON.stringify(knownOnly(S)));
-    } catch { /* ignore */ }
-    applySettings();
+    } catch { changed = true; }
+    if (changed) applySettings();
   });
   emit('ready');
 
@@ -716,8 +725,6 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   // The right side is measured from the window edge with extra room: YouTube's page scrollbar sits there
   // (even in fullscreen), and Firefox stops reporting the mouse once it's over the scrollbar.
   const RIGHT_ROOM = 20;
-  let winWidth = window.innerWidth;
-  let fsCornerTop = null;
   const readWidth = () => { winWidth = window.innerWidth; fsCornerTop = null; };
   window.addEventListener('resize', readWidth, { passive: true });
   document.addEventListener('fullscreenchange', () => { readWidth(); updateFullscreen(); });
@@ -1185,6 +1192,8 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   // ---------- transcript bar under the video ----------
   let busy = false;
   async function run(fn) {
+    // No 'copy-done' here: the copy already running may still need content.js's clipboard fallback,
+    // and it closes that window itself when it ends (copy-done, or the fallback copy uses it up).
     if (busy) return;
     busy = true;
     const main = document.querySelector('#ytt-bar .ytt-btn');
