@@ -417,7 +417,7 @@ async function showShortcut() {
   } catch { /* keep the default text */ }
 }
 
-browser.storage.local.get(YTT_DEFAULTS).then((s) => {
+browser.storage.local.get(YTT_DEFAULTS).catch(() => ({ ...YTT_DEFAULTS })).then((s) => {
   current = s;
   render();
   setupPermissions();

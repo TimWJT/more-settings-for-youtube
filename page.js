@@ -35,7 +35,7 @@
       } catch { /* ignore */ }
     }
   }
-  if (S.hideVoiceSearch) setVoiceSearch(true);
+  if (S.enabled !== false && S.hideVoiceSearch) setVoiceSearch(true);
 
   // No animations: YouTube skips all its page/theater view transitions when the browser
   // doesn't offer them, so hide the feature before YouTube's code checks.
@@ -57,7 +57,7 @@
       }
     } catch { /* ignore */ }
   }
-  if (S.noAnimations) setAnimations(true);
+  if (S.enabled !== false && S.noAnimations) setAnimations(true);
 
   // ---------- helpers ----------
   const emit = (name, detail) =>
@@ -666,8 +666,9 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     if (e.code === 'KeyC') { stop(e); toggleCaptions(player); return true; }
     if (e.code === 'KeyM') { stop(e); toggleMute(player); return true; }
     // Arrow keys only change volume when the video has focus (otherwise they scroll the page).
+    const targetEl = e.target instanceof Element ? e.target : e.target?.parentElement;
     if ((e.code === 'ArrowUp' || e.code === 'ArrowDown') && player.contains(e.target) &&
-        !e.target?.closest?.('.ytp-popup, .ytp-settings-menu, .ytp-panel')) {
+        !targetEl?.closest('.ytp-popup, .ytp-settings-menu, .ytp-panel')) {
       stop(e);
       changeVolume(player, e.code === 'ArrowUp' ? 5 : -5);
       return true;
@@ -1281,7 +1282,10 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     theaterTick();
     if (perRowN) orderGrid();
   }, 1000);
-  document.addEventListener('yt-navigate-finish', () => { setTimeout(() => { ensureBar(); theaterTick(); openExplore(); if (perRowN) orderGrid(); }, 300); });
+  document.addEventListener('yt-navigate-finish', () => {
+    if (S.enabled === false) return;
+    setTimeout(() => { if (S.enabled === false) return; ensureBar(); theaterTick(); openExplore(); if (perRowN) orderGrid(); }, 300);
+  });
 
   // Apply cached settings right away; content.js sends the stored ones a moment later.
   applySettings();
