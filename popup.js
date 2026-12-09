@@ -390,6 +390,20 @@ async function setupPermissions() {
   $('off-bar').before(permBar);
 }
 
+// A YouTube tab that was open before the add-on was installed or updated has no working copy of it in Chrome (Chrome
+// doesn't add scripts to open tabs), so switches and the copy key do nothing there until it's reloaded. Say so.
+async function checkTabConnected() {
+  const [tab] = await browser.tabs.query({ active: true, currentWindow: true }).catch(() => []);
+  if (!tab?.id || !/^https:\/\/www\.youtube\.com\//.test(tab.url || '') || tab.status !== 'complete') return;
+  const ok = await browser.tabs.sendMessage(tab.id, { type: 'ping' }).then((r) => r === true, () => false);
+  if (ok || permBar) return;
+  const bar = h('div', { class: 'perm-bar', role: 'alert' },
+    h('span', {}, 'This YouTube tab was open before the add-on loaded. Reload it to use the add-on here.'),
+    h('button', { type: 'button', class: 'btn primary', onclick: () => { browser.tabs.reload(tab.id); window.close(); } },
+      'Reload tab'));
+  $('off-bar').before(bar);
+}
+
 // The copy shortcut differs per browser (Chrome can't use Alt+Shift+T) and can be changed, so show the real one.
 async function showShortcut() {
   const hint = [...document.querySelectorAll('small')].find((el) => el.textContent.includes('Alt+Shift+T'));
@@ -406,7 +420,7 @@ async function showShortcut() {
 browser.storage.local.get(YTT_DEFAULTS).catch(() => ({ ...YTT_DEFAULTS })).then((s) => {
   current = s;
   render();
-  setupPermissions();
+  setupPermissions().then(checkTabConnected);
   setupPower();
   showShortcut();
 });

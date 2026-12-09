@@ -29,13 +29,15 @@ Every feature is a switch in the toolbar popup (titled "YouTube Settings"). Turn
 
 | Keys | What it does |
 |---|---|
-| Alt+Shift+T | Copy the transcript (change it in about:addons > gear menu > Manage Extension Shortcuts) |
+| Alt+Shift+T (Firefox), Alt+Shift+Y (Chrome) | Copy the transcript (change it in about:addons > gear menu > Manage Extension Shortcuts, or chrome://extensions/shortcuts) |
 | Shift+. / Shift+, | Speed up / slow down, past 2× |
 | Shift+/ | Opens YouTube's shortcut list, and now also closes it |
 
 ## Privacy
 
-- Collects no data. Settings are stored in your browser on your own computer.
+- Nothing leaves your browser except requests to youtube.com. Settings are stored in your browser on your own computer.
+- A copy of your switch settings is also kept in youtube.com's site storage, so they apply before the page draws.
+  It saves the player volume the same way YouTube does.
 - Only runs on www.youtube.com.
 - The only cookie it writes is YouTube's own `wide` cookie (theater mode on or off), and only when "Reset each video" is on.
 - The only network requests go to youtube.com, when you copy a transcript, to fetch that video's transcript. To sign
@@ -44,7 +46,7 @@ Every feature is a switch in the toolbar popup (titled "YouTube Settings"). Turn
 
 ## Report a problem
 
-Open an issue on the [Issues page](https://github.com/TimWJT/more-settings-for-youtube/issues). Say what you expected, what happened, and your Firefox version.
+Open an issue on the [Issues page](https://github.com/TimWJT/more-settings-for-youtube/issues). Say what you expected, what happened, and your browser and its version.
 
 ## For developers
 

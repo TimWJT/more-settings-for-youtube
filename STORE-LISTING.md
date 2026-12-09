@@ -51,18 +51,17 @@ This add-on collects no data. Settings are stored in Firefox on your own compute
 - `popup.js` checks `permissions.contains` for `https://www.youtube.com/*` and offers a "Grant access" button (`permissions.request`) if site access was revoked.
 - Permissions: `storage` for settings, `clipboardWrite` to copy transcripts, and access to www.youtube.com only.
 
-## Release notes (1.0.23)
-Paste into the version's "Release notes" field on AMO (and "What's new" on the Chrome Web Store).
+## Release notes (1.0.24)
 
-- Switch labels now say what they do, like "Hide Shorts tab" and "Remove blur".
-- Turning voice search back on or off no longer asks you to reload. The mic comes back straight away.
-- "Hide more videos" only acts in fullscreen, as its card says. Outside fullscreen the suggested videos grid works as normal.
-- Fixed a rare start-up error that could stop settings applying on a page.
-- Changing speed no longer makes every open YouTube tab redo all its settings.
+Paste into the version's "Release notes" field on AMO (and "What's new" on the Chrome Web Store, without the last line).
+
+- In Chrome, the popup now tells you when a YouTube tab was open before the add-on was installed or updated, with a button to reload it. Until then settings and the copy key can't reach that tab.
+- Clearer privacy text.
 - Needs Firefox 140 or later.
 
-## Notes to reviewer (1.0.23)
-No build step. The zip is plain, unminified source. No remote code, no data collected, no new permissions. Changes since 1.0.22: `page.js` declares two variables earlier (a start-up ordering fix), scopes one CSS rule to fullscreen, and skips re-applying settings when only the remembered speed changed. `popup.js`/`popup.css`/`popup.html`: relabelled switches and the off card's Reload button removed. `manifest.json`: `strict_min_version` raised to 140.0 (Android 142.0) for `data_collection_permissions`.
+## Notes to reviewer (1.0.24)
+
+No build step. The zip is plain, unminified source. No remote code is loaded and no data is collected. No new permissions. Changes since 1.0.23. `content.js` answers a `ping` message from the popup, and wraps the remembered-speed `storage.local.set` in try/catch. `popup.js` pings the active YouTube tab when the popup opens and, if nothing answers, shows a "Reload tab" button (`tabs.reload`). README privacy section reworded.
 
 ## Screenshots (1280×800)
 `screenshots/1-transcript.png`, `2-playback.png`, `3-cleanup.png`, `4-speedups.png`:
@@ -90,17 +89,17 @@ The YouTube settings you wish it had. Turn on only what you want.
 • Keyboard fixes, like number keys no longer jumping through the video and Shift+/ closing the shortcut list again
 • A bigger theater mode that fills the window
 • Hide clutter like Shorts, the Create button, the bell and sidebar links you never use. YouTube's own promo banners in the feed are always hidden while it's on
-• Choose how many videos sit in a row on Home, and how big the text under them is
+• Choose how many videos sit in a row on Home, Subscriptions and channels, and how big the text under them is
 • A lighter YouTube with fewer effects to draw
 • A power button that turns everything off at once
 
-No data collected. Settings stay in your browser. The only requests it makes are to youtube.com, to fetch the transcript of the video you're copying.
+Nothing leaves your browser except requests to youtube.com. To copy a transcript it uses YouTube's own login cookie to fetch that video's captions, only on youtube.com, and stores neither. Settings stay in your browser.
 
 Unofficial. Not made by or affiliated with YouTube or Google. YouTube is a trademark of Google LLC.
 
 Source code: https://github.com/TimWJT/more-settings-for-youtube
 
-**Category:** Functionality & UI
+**Category:** Tools
 **Language:** English
 
 **Store icon (128x128):** `icons/icon-128.png`

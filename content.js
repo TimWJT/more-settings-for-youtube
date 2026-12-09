@@ -46,7 +46,8 @@
     const v = Number(d?.lastSpeed);
     if (settings.enabled === false || !settings.rememberSpeed) return;
     if (Date.now() - userActedAt > 5000) return; // speed only changes after you press a key or click
-    if (v >= 0.0625 && v <= 16) browser.storage.local.set({ lastSpeed: v }).catch(() => {});
+    // try/catch too: after the add-on is updated, this old copy's storage call throws before it returns a promise.
+    if (v >= 0.0625 && v <= 16) try { browser.storage.local.set({ lastSpeed: v }).catch(() => {}); } catch { /* stale copy */ }
   });
 
   // page.js couldn't write the clipboard itself (user-gesture expired): do it with our permission.
@@ -86,6 +87,7 @@
   });
   // Replies with sendResponse + `return true` (not a returned Promise): older Chrome ignores a returned Promise.
   browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+    if (msg?.type === 'ping') { sendResponse(true); return false; }   // the popup checks this tab is connected
     if (msg?.type === 'copyNow') {
       if (settings.enabled !== false) { allowCopy(); emit('copy-now'); }
       return false;
