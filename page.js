@@ -1299,13 +1299,22 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
 
   // ---------- page loop ----------
   // A few cheap lookups once a second; nothing runs while the bar is already in place.
-  setInterval(() => {
+  // The timer is stopped while the tab is hidden (a background tab then wakes for nothing), and one
+  // check runs as soon as it's shown again.
+  function tick() {
     if (document.hidden || S.enabled === false) return;
     if (S.hideGuideShorts || S.hideGuideYourChannel || S.hideCreate) tagGuide();
     ensureBar();
     theaterTick();
     if (perRowN) orderGrid();
-  }, 1000);
+  }
+  let loop = null;
+  function setLoop(e) {
+    if (document.hidden) { clearInterval(loop); loop = null; }
+    else if (!loop) { loop = setInterval(tick, 1000); if (e) tick(); }
+  }
+  document.addEventListener('visibilitychange', setLoop);
+  setLoop();
   document.addEventListener('yt-navigate-finish', () => {
     if (S.enabled === false) return;
     setTimeout(() => { if (S.enabled === false) return; ensureBar(); theaterTick(); openExplore(); if (perRowN) orderGrid(); }, 300);
