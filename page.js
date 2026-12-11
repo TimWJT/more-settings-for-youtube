@@ -495,7 +495,9 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     ensureBar();
   }
   // content.js sends every setting on every storage change, including each remembered-speed save
-  // (every speed key press, in every YouTube tab). Only redo the page when something else changed.
+  // (every speed key press, in every YouTube tab). Only redo the page when something else changed,
+  // and only rewrite the start-up copy when it differs.
+  let cachedJson = null;
   document.addEventListener('ytt:settings', (e) => {
     let changed = !applied;
     try {
@@ -503,7 +505,8 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
       if (saveTimer) delete incoming.lastSpeed; // a newer speed is waiting to be saved
       for (const k in incoming) if (k !== 'lastSpeed' && incoming[k] !== S[k]) changed = true;
       Object.assign(S, incoming);
-      localStorage.setItem('ytp-settings', JSON.stringify(knownOnly(S)));
+      const json = JSON.stringify(knownOnly(S));
+      if (json !== cachedJson) { localStorage.setItem('ytp-settings', json); cachedJson = json; }
     } catch { changed = true; }
     if (changed) applySettings();
   });
@@ -688,11 +691,14 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   window.addEventListener('keydown', (e) => {
     if (isTyping(e) || e.ctrlKey || e.altKey || e.metaKey) return;
 
-    // Shift+. / Shift+,  -> speed up / down past YouTube's 2x cap.
-    if (e.shiftKey && (e.code === 'Period' || e.code === 'Comma')) {
+    // Shift+. / Shift+,  -> speed up / down past YouTube's 2x cap. Also > and < wherever the keyboard
+    // layout puts them (YouTube's own speed keys; on a German keyboard they're Shift+< and <, not Shift+. / Shift+,).
+    const speedDir = e.shiftKey && (e.code === 'Period' || e.key === '>') ? 1
+      : e.shiftKey && (e.code === 'Comma' || e.key === '<') ? -1 : 0;
+    if (speedDir) {
       if (S.enabled === false || !getVideo()) return;
       stop(e);
-      changeSpeed(e.code === 'Period' ? 1 : -1);
+      changeSpeed(speedDir);
       return;
     }
 
@@ -713,7 +719,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     }
 
     // Shift+/ -> close the shortcuts list if it's already open.
-    if (S.fixShortcutDialog && e.shiftKey && e.code === 'Slash') {
+    if (S.fixShortcutDialog && e.shiftKey && (e.code === 'Slash' || e.key === '?')) {
       if (closeHotkeyDialog()) stop(e);
     }
   }, true);
@@ -1251,23 +1257,31 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   });
 
   // Sidebar rows and the Create button have translated labels, so tag them with YouTube's own
-  // language-independent Polymer data (icon name / role) for the hide rules above. Only new nodes are inspected.
-  // Rows without an icon (subscribed channels) get an empty tag once YouTube has filled them in, so they're skipped next time.
+  // language-independent Polymer data (icon name / role) for the hide rules above.
+  // Each element remembers which data it was tagged for, so it's only looked at again when YouTube gives it new
+  // data (its lists reuse elements, e.g. when the sidebar refreshes): one comparison per row, no layout reads.
+  const guideRows = document.getElementsByTagName('ytd-guide-entry-renderer');       // live lists, no page-wide search
+  const miniRows = document.getElementsByTagName('ytd-mini-guide-entry-renderer');
   function tagGuide() {
     if (S.hideGuideShorts || S.hideGuideYourChannel) {
-      for (const root of [document.getElementById('guide'), document.querySelector('ytd-mini-guide-renderer')]) {
-        if (!root) continue;
-        for (const row of root.querySelectorAll('ytd-guide-entry-renderer:not([ytt-icon]), ytd-mini-guide-entry-renderer:not([ytt-icon])')) {
-          if (row.data) row.setAttribute('ytt-icon', row.data.icon?.iconType || '');
+      for (const rows of [guideRows, miniRows]) {
+        for (const row of rows) {
+          const d = row.data;
+          if (!d || d === row.yttData) continue;
+          row.yttData = d;
+          const icon = d.icon?.iconType || '';
+          if (row.getAttribute('ytt-icon') !== icon) row.setAttribute('ytt-icon', icon);
         }
       }
     }
     if (S.hideCreate) {
       const buttons = document.querySelector('ytd-masthead #buttons');
       if (buttons) {
-        for (const btn of buttons.querySelectorAll(':scope > ytd-button-renderer:not([ytt-role]), :scope > ytd-topbar-menu-button-renderer:not([ytt-role])')) {
-          if (!btn.data) continue;
+        for (const btn of buttons.querySelectorAll(':scope > ytd-button-renderer, :scope > ytd-topbar-menu-button-renderer')) {
           const d = btn.data;
+          // Not drawn yet (no inner button or link): judging it now would tag a late Create button as "not Create" for good.
+          if (!d || d === btn.yttData || !btn.querySelector('button, a')) continue;
+          btn.yttData = d;
           const icon = String(d.icon?.iconType || d.iconName || '').toUpperCase();
           const tid = String(d.targetId || '').toLowerCase();
           const isSignIn = !!(d.navigationEndpoint?.signInEndpoint || d.onTap?.innertubeCommand?.signInEndpoint || btn.querySelector('a[href]'));
@@ -1276,7 +1290,8 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
             tid.includes('create') ||
             (btn.tagName === 'YTD-BUTTON-RENDERER' && !!btn.querySelector('button'))
           );
-          btn.setAttribute('ytt-role', isCreate ? 'create' : '');
+          const role = isCreate ? 'create' : '';
+          if (btn.getAttribute('ytt-role') !== role) btn.setAttribute('ytt-role', role);
         }
       }
     }
