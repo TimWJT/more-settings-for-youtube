@@ -176,6 +176,9 @@ html.ytt-edge .html5-video-player :is(.ytp-chrome-bottom,.ytp-chrome-top,.ytp-gr
 .ytt-pause-badge{display:none;position:absolute;left:12px;bottom:12px;z-index:70;padding:4px 7px;border-radius:6px;
   background:rgba(0,0,0,.55);color:#fff;font:700 11px/1 Roboto,Arial,sans-serif;letter-spacing:-1px;pointer-events:none}
 html.ytt-edge .ytt-pause-badge.on{display:block}
+/* Holding Alt at the edge shows the control bar (and its shadow) until Alt is let go, even if YouTube had hidden it. */
+html.ytt-edge.ytt-peek .html5-video-player :is(.ytp-chrome-bottom,.ytp-gradient-bottom){
+  opacity:1 !important;visibility:visible !important;display:block !important}
 /* ...and captions stay where they sit when the bar is hidden, instead of jumping up for the invisible bar. */
 html.ytt-edge .html5-video-player .caption-window.ytp-caption-window-bottom{margin-bottom:0 !important;transition:none !important}
 html.ytt-edge .html5-video-player .caption-window.ytp-caption-window-top{margin-top:0 !important;transition:none !important}
@@ -837,6 +840,20 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   window.addEventListener('mousemove', (e) => {
     if (S.edgeHideControls) setEdge(nearSide(e.clientX, 0) && !inFsCorner(e.clientY));
   }, { capture: true, passive: true });
+  // Hold Alt at the edge -> peek at the control bar. Let go -> hidden again.
+  // Alt's keyup is cancelled there so Firefox doesn't open its menu bar.
+  function setPeek(on) { document.documentElement.classList.toggle('ytt-peek', on); }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Alt' && atEdge && isWatchPage()) { e.preventDefault(); setPeek(true); }
+    else if (e.key !== 'Alt') setPeek(false); // Alt+something is a shortcut, not a peek
+  }, true);
+  window.addEventListener('keyup', (e) => {
+    if (e.key !== 'Alt') return;
+    if (document.documentElement.classList.contains('ytt-peek')) e.preventDefault();
+    setPeek(false);
+  }, true);
+  window.addEventListener('blur', () => setPeek(false));
+
   // Mouse left the page (out of the window, or onto the scrollbar) through the right side.
   document.addEventListener('mouseout', (e) => {
     if (!e.relatedTarget && S.edgeHideControls && nearSide(e.clientX, 10) && !inFsCorner(e.clientY)) setEdge(true);

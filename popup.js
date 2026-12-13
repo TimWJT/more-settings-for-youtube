@@ -33,7 +33,7 @@ const TABS = [
           ['blockNumberSeek', 'Block 0–9', 'Number keys don\'t jump through the video'],
           ['blockVKey', 'Block V', 'V doesn\'t open the suggested videos grid'],
           ['fixShortcutDialog', 'Toggle shortcut list', 'Press Shift+/ again to close it'],
-          ['edgeHideControls', 'Hide controls at the edge', 'Mouse at the far right: only small labels show'],
+          ['edgeHideControls', 'Hide controls at the edge', 'Mouse at the far right: only small labels show. Hold Alt to see the bar'],
           ['edgePauseIcon', 'Show pause badge', 'Small ❚❚ in the corner, paused at the edge'],
         ],
       },
