@@ -14,7 +14,7 @@ A Firefox and Chrome extension that adds the settings YouTube doesn't give you: 
 
 Every feature is a switch in the toolbar popup (titled "YouTube Settings"). Turn on only what you want.
 
-- **Copy any transcript**: a Transcript button next to Subscribe copies it with timestamps. Shift-click copies it without. You can also copy from the popup or with Alt+Shift+T.
+- **Copy any transcript**: a Transcript button next to Subscribe copies it with timestamps. Shift-click copies it without. You can also copy from the popup or with Alt+Shift+T. If the transcript panel stops loading before the add-on can confirm the end, choose **Copy partial transcript** to keep the available rows or try again.
 - **Speed past 2×**, up to your own maximum (default 2.5×, up to 16×), with an on-screen speed label. Speed is remembered between videos.
 - **Keyboard fixes**: number keys no longer jump through the video, V no longer opens the suggested videos grid, and C, arrow keys and M no longer pop up the progress bar.
 - **Bigger theater mode** that fills the browser window under YouTube's header. With "Reset each video" on, each new video starts in normal view: the add-on sets YouTube's own `wide` cookie (which remembers theater mode) back to 0.

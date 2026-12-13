@@ -13,10 +13,15 @@
 
   // Only send settings once the stored ones are loaded, so page.js never gets plain defaults.
   let loaded = false;
-  browser.storage.local.get(YTT_DEFAULTS).then((s) => { settings = { ...settings, ...s }; loaded = true; push(); }).catch(() => {});
+  const early = {};
+  browser.storage.local.get(YTT_DEFAULTS).catch(() => ({ enabled: false })).then((s) => {
+    settings = { ...settings, ...s, ...early };
+    loaded = true;
+    push();
+  });
   browser.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
-    for (const k in changes) settings[k] = changes[k].newValue ?? YTT_DEFAULTS[k];
+    for (const k in changes) (loaded ? settings : early)[k] = changes[k].newValue ?? YTT_DEFAULTS[k];
     if (loaded) push();
   });
 
@@ -85,6 +90,33 @@
     if (done && (typeof d.text !== 'string' || d.text.length > 5_000_000) && d.ok) return;
     if (done) { pending.delete(d.id); done(d); }
   });
+  function requestTranscript(timestamps, reply) {
+    if (!loaded || settings.enabled === false) { reply({ ok: false, error: 'settings unavailable or off' }); return; }
+    const id = 'c' + crypto.randomUUID();
+    const cancel = () => {
+      clearTimeout(timer);
+      if (pending.delete(id)) emit('cancel-transcript', { id });
+    };
+    const timer = setTimeout(() => {
+      cancel();
+      reply({ ok: false, error: 'timed out' });
+    }, 30000);
+    pending.set(id, (result) => { clearTimeout(timer); reply(result); });
+    emit('get-transcript', { id, timestamps: !!timestamps });
+    return cancel;
+  }
+  // A popup port disconnects when the popup closes. Cancel only this caller's share of the work.
+  browser.runtime.onConnect.addListener((port) => {
+    if (port.name !== 'ytt-transcript') return;
+    let cancel;
+    port.onDisconnect.addListener(() => cancel?.());
+    port.onMessage.addListener((msg) => {
+      if (cancel) return;
+      cancel = requestTranscript(msg.timestamps, (res) => {
+        try { port.postMessage(res); } catch { /* popup closed */ }
+      });
+    });
+  });
   // Replies with sendResponse + `return true` (not a returned Promise): older Chrome ignores a returned Promise.
   browser.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
     if (msg?.type === 'ping') { sendResponse(true); return false; }   // the popup checks this tab is connected
@@ -93,12 +125,7 @@
       return false;
     }
     if (msg?.type !== 'getTranscript') return false;
-    const id = 'c' + crypto.randomUUID(); // not guessable, so another script can't answer in advance
-    pending.set(id, sendResponse);
-    emit('get-transcript', { id, timestamps: !!msg.timestamps });
-    setTimeout(() => {
-      if (pending.has(id)) { pending.delete(id); sendResponse({ ok: false, error: 'timed out' }); }
-    }, 30000); // the panel fallback can take ~27 s on very long videos
+    requestTranscript(msg.timestamps, sendResponse);
     return true;
   });
 })();

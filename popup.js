@@ -121,8 +121,29 @@ const TABS = [
 
 const $ = (id) => document.getElementById(id);
 const YT_ORIGINS = { origins: ['https://www.youtube.com/*'] };
-const save = (obj) => browser.storage.local.set(obj).catch(() => {});
 let current = { ...YTT_DEFAULTS };
+const confirmed = {};
+const refresh = {};
+const latest = {};
+const failed = new Set();
+async function save(obj) {
+  const [key] = Object.keys(obj);
+  latest[key] = obj;
+  try {
+    await browser.storage.local.set(obj);
+    confirmed[key] = obj[key];
+    if (latest[key] === obj) failed.delete(key);
+  } catch {
+    if (latest[key] !== obj) return;
+    current[key] = confirmed[key];
+    refresh[key]?.();
+    if (key === 'includeTimestamps') refresh.timestampLabel?.();
+    failed.add(key);
+  }
+  const error = $('save-error');
+  error.textContent = failed.size ? 'A change couldn’t be saved. Please try again.' : '';
+  error.hidden = !failed.size;
+}
 
 async function hasYouTubeAccess() {
   try {
@@ -144,6 +165,7 @@ function h(tag, props = {}, ...kids) {
 }
 
 function bindInput(input, key) {
+  refresh[key] = () => { input.checked = !!current[key]; };
   input.checked = !!current[key];
   input.addEventListener('change', () => { current[key] = input.checked; save({ [key]: input.checked }); });
   return input;
@@ -178,11 +200,13 @@ function speedBlock() {
     render();
     save({ maxSpeed: current.maxSpeed });
   }
+  refresh.maxSpeed = render;
   render();
 
   const step = h('select', { id: 'speed-step' },
     ...[0.05, 0.1, 0.25, 0.5].map((v) => h('option', { value: String(v) }, `${v}×`)));
   step.value = String(current.speedStep);
+  refresh.speedStep = () => { step.value = String(current.speedStep); };
   step.addEventListener('change', () => { current.speedStep = Number(step.value); save({ speedStep: current.speedStep }); });
 
   return h('div', { class: 'speed' },
@@ -212,6 +236,7 @@ function perRowBlock() {
     render();
     save({ videosPerRow: current.videosPerRow });
   }
+  refresh.videosPerRow = render;
   render();
   return h('div', { class: 'speed' },
     h('div', { class: 'speed-top' },
@@ -239,6 +264,7 @@ function textSizeBlock() {
     render();
     save({ videoTextSize: current.videoTextSize });
   }
+  refresh.videoTextSize = render;
   render();
   return h('div', { class: 'speed' },
     h('div', { class: 'speed-top' },
@@ -248,11 +274,33 @@ function textSizeBlock() {
 }
 
 // ---------- copy ----------
+function requestTranscript(tabId, timestamps) {
+  return new Promise((resolve, reject) => {
+    const port = browser.tabs.connect(tabId, { name: 'ytt-transcript' });
+    const timer = setTimeout(() => {
+      reject(new Error('Transcript took too long. Try again.'));
+      port.disconnect();
+    }, 31000);
+    port.onDisconnect.addListener(() => {
+      clearTimeout(timer);
+      void browser.runtime.lastError;
+      reject(new Error('Reload the YouTube tab once, then try again.'));
+    });
+    port.onMessage.addListener((res) => {
+      clearTimeout(timer);
+      resolve(res);
+      port.disconnect();
+    });
+    port.postMessage({ timestamps });
+  });
+}
+
 function copyBlock() {
   const main = h('button', { type: 'button', class: 'btn primary', onclick: () => copy(current.includeTimestamps) }, 'Copy transcript');
   const alt = h('button', { type: 'button', class: 'btn secondary', onclick: () => copy(!current.includeTimestamps) });
   const status = h('p', { class: 'status', role: 'status', 'aria-live': 'polite' }, 'Copies the video in this tab.');
   const label = () => { alt.textContent = current.includeTimestamps ? 'Without timestamps' : 'With timestamps'; };
+  refresh.timestampLabel = label;
   label();
   browser.storage.onChanged.addListener((ch, area) => {
     if (area !== 'local' || !ch.includeTimestamps) return;
@@ -272,8 +320,29 @@ function copyBlock() {
       if (!tab?.url || !/^https:\/\/www\.youtube\.com\/(watch|shorts|live)/.test(tab.url)) {
         throw new Error('Open a YouTube video first.');
       }
-      const res = await browser.tabs.sendMessage(tab.id, { type: 'getTranscript', timestamps });
+      const res = await requestTranscript(tab.id, timestamps);
       if (!res?.ok) throw new Error(`Couldn't get the transcript: ${res?.error || 'no reply, try reloading the page'}.`);
+      if (!current.enabled) return;
+      if (res.partial) {
+        status.classList.add('error');
+        status.replaceChildren('Transcript may be incomplete. ', h('button', {
+          type: 'button', class: 'btn secondary',
+          onclick: () => { if (current.enabled) write(res); },
+        }, 'Copy partial transcript'));
+        return;
+      }
+      await write(res);
+    } catch (err) {
+      status.classList.add('error');
+      status.textContent = err.message;
+    } finally {
+      main.disabled = alt.disabled = false;
+    }
+  }
+
+  async function write(res) {
+    try {
+      status.textContent = 'Copying…';
       try {
         await navigator.clipboard.writeText(res.text);
       } catch {
@@ -289,14 +358,10 @@ function copyBlock() {
         prev?.focus?.({ preventScroll: true });
         if (!ok) throw new Error('Clipboard was blocked, try again.');
       }
-      status.textContent = `Copied · ${res.words.toLocaleString()} words`;
+      status.textContent = `${res.partial ? 'Partial transcript copied' : 'Copied'} · ${res.words.toLocaleString()} words`;
     } catch (err) {
       status.classList.add('error');
-      status.textContent = /Receiving end does not exist|Could not establish/.test(err.message)
-        ? 'Reload the YouTube tab once, then try again.'
-        : err.message;
-    } finally {
-      main.disabled = alt.disabled = false;
+      status.textContent = err.message;
     }
   }
   return h('div', {}, h('div', { class: 'buttons' }, main, alt), status);
@@ -366,6 +431,7 @@ function setupPower() {
     $('off-bar').hidden = on;
   };
   show(current.enabled !== false);
+  refresh.enabled = () => show(current.enabled !== false);
   $('power').addEventListener('click', () => {
     current.enabled = current.enabled === false;
     show(current.enabled);
@@ -421,6 +487,7 @@ async function showShortcut() {
 
 browser.storage.local.get(YTT_DEFAULTS).catch(() => ({ ...YTT_DEFAULTS })).then((s) => {
   current = s;
+  Object.assign(confirmed, s);
   render();
   setupPermissions().then(checkTabConnected);
   setupPower();

@@ -164,6 +164,7 @@ html[dark] #ytt-bar{--ytt-bg:rgba(255,255,255,.1);--ytt-bg-hover:rgba(255,255,25
   background:#262626;color:#f1f1f1;font:400 14px Roboto,Arial,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.35);
   opacity:0;transition:opacity .2s,transform .2s;pointer-events:none;max-width:min(560px,90vw)}
 .ytt-toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.ytt-toast .ytt-btn{font:inherit;border:0;padding:6px 12px;border-radius:16px;background:#8dd28d;color:#161616;cursor:pointer}
 @media (prefers-reduced-motion:reduce){.ytt-toast,.ytt-osd{transition:none}}
 
 /* Mouse parked at the far right edge: nothing pops up over the video when you press a key.
@@ -369,51 +370,61 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   // complete that row. The grid is a flex box, so this is just CSS `order` on its children, worked out
   // again only when the grid's children change. Videos hidden by this add-on (Hide Shorts) don't count.
   // With per-row off, the orders are cleared.
-  // Speed: the once-a-second check reads no layout, only tag names and inline orders. Videos YouTube
-  // just added (no order yet) sit at the end until then (perRowCss gives them 999998), so nothing jumps.
-  const orderedGrids = new Set();
+  // The timer only discovers new containers. Observe direct child changes, including same-size swaps.
+  // Resize catches returning to a grid YouTube hid while the user was watching a video.
+  const orderedGrids = new Map();
   const grids = document.getElementsByTagName('ytd-rich-grid-renderer');  // live list, no page-wide search
-  function orderGrid() {
+  let gridFrame = 0;
+  function watchGrid(box) {
+    const state = { dirty: true };
+    const invalidate = () => {
+      state.dirty = true;
+      if (!gridFrame && !document.hidden && perRowN) {
+        gridFrame = requestAnimationFrame(() => { gridFrame = 0; orderGrid(); });
+      }
+    };
+    state.children = new MutationObserver(invalidate);
+    state.children.observe(box, { childList: true });
+    state.size = new ResizeObserver(invalidate);
+    state.size.observe(box);
+    orderedGrids.set(box, state);
+  }
+  function orderGrid(force = false) {
     const n = perRowN;
-    for (const g of grids) {
+    if (n) for (const g of grids) {
       const box = g.querySelector(':scope>#contents');
-      if (box) orderedGrids.add(box);
+      if (box && !orderedGrids.has(box)) watchGrid(box);
     }
-    for (const box of orderedGrids) {
-      if (!box.isConnected) { orderedGrids.delete(box); continue; }
-      const kids = box.children;
-      if (!n) {
-        for (const el of kids) if (el.style.order) el.style.order = '';
-        box.yttOrderSig = '';
+    for (const [box, state] of orderedGrids) {
+      if (!n || !box.isConnected) {
+        state.children.disconnect();
+        state.size.disconnect();
+        if (!n) for (const el of box.children) if (el.style.order) el.style.order = '';
         orderedGrids.delete(box);
         continue;
       }
-      // Redo only if a child is new (YouTube adds and swaps elements) or the sections moved.
-      let sig = `${n}|${kids.length}|${S.hideShortsFeed}|`;
-      for (let k = 0; k < kids.length; k++) {
-        if (!kids[k].style.order) { sig = ''; break; }
-        if (kids[k].localName === 'ytd-rich-section-renderer') sig += k + ',';
-      }
-      if (sig && box.yttOrderSig === sig) continue;
+      if (!force && !state.dirty && state.columns === n && state.hideShorts === S.hideShortsFeed) continue;
+      state.dirty = false;
+      state.columns = n;
+      state.hideShorts = S.hideShortsFeed;
       // A grid on a page you're not on (YouTube keeps Home in the background while you watch) has no
       // layout, so every video would look hidden. It's done when you're back.
       if (!box.checkVisibility()) continue;
+      const kids = box.children;
       // All reads first, then all writes: reading after each write makes the browser redo the layout
       // once per video, which stalls on a long feed.
       const shown = Array.from(kids, (el) => el.localName === 'ytd-rich-item-renderer' && el.checkVisibility());
       let i = 0;
-      sig = `${n}|${kids.length}|${S.hideShortsFeed}|`;
       for (let k = 0; k < kids.length; k++) {
         const el = kids[k];
         const tag = el.localName;
         let order = 2 * i;
         if (tag === 'ytd-rich-item-renderer') { if (shown[k]) i++; }
-        else if (tag === 'ytd-rich-section-renderer') { order = 2 * Math.ceil(i / n) * n - 1; sig += k + ','; }
+        else if (tag === 'ytd-rich-section-renderer') order = 2 * Math.ceil(i / n) * n - 1;
         else if (tag === 'ytd-continuation-item-renderer') order = 999999;
         order = String(order);
         if (el.style.order !== order) el.style.order = order;
       }
-      box.yttOrderSig = sig;
     }
   }
 
@@ -911,7 +922,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   document.addEventListener('yt-navigate-start', () => { speedAppliedFor = null; });
 
   // ---------- transcript: fetching ----------
-  const cache = new Map(); // videoId -> segments [{ms, text}]
+  const cache = new Map(); // videoId -> complete transcript only
 
   function findAll(root, key) {
     const out = [];
@@ -938,7 +949,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     return `SAPISIDHASH ${ts}_${hex}`;
   }
 
-  async function innertube(endpoint, body, anon = false) {
+  async function innertube(endpoint, body, anon, signal) {
     const ctx = cfg('INNERTUBE_CONTEXT');
     if (!ctx) throw new Error('YouTube config not ready');
     const headers = {
@@ -951,7 +962,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
       if (auth) { headers.Authorization = auth; headers['X-Goog-AuthUser'] = String(cfg('SESSION_INDEX') ?? 0); headers['X-Origin'] = 'https://www.youtube.com'; }
     }
     const r = await fetch(`/youtubei/v1/${endpoint}?prettyPrint=false`, {
-      method: 'POST', headers, credentials: anon ? 'omit' : 'same-origin', body: JSON.stringify({ context: ctx, ...body }),
+      method: 'POST', headers, signal, credentials: anon ? 'omit' : 'same-origin', body: JSON.stringify({ context: ctx, ...body }),
     });
     if (!r.ok) throw new Error(`${endpoint} HTTP ${r.status}`);
     return r.json();
@@ -959,12 +970,13 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
 
   // Method 1: the same API YouTube's "Show transcript" panel uses. Tried signed in, then anonymously.
   // If YouTube says the video has no transcript, stop there (no point trying the panel).
-  async function viaInnertube(id) {
+  async function viaInnertube(id, signal) {
     let lastErr;
     let noEndpoint = 0;
     for (const anon of [false, true]) {
       let next;
-      try { next = await innertube('next', { videoId: id }, anon); } catch (err) { lastErr = err; continue; }
+      signal.throwIfAborted();
+      try { next = await innertube('next', { videoId: id }, anon, signal); } catch (err) { lastErr = err; continue; }
       const ep = findAll(next.engagementPanels || [], 'getTranscriptEndpoint')[0] ||
         findAll(next, 'getTranscriptEndpoint')[0];
       if (!ep?.params) {
@@ -973,11 +985,11 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
         continue;
       }
       try {
-        const data = await innertube('get_transcript', { params: ep.params }, anon);
+        const data = await innertube('get_transcript', { params: ep.params }, anon, signal);
         const segs = findAll(data, 'transcriptSegmentRenderer')
           .map((s) => ({ ms: Number(s.startMs) || 0, text: textOf(s.snippet) }))
           .filter((s) => s.text);
-        if (segs.length) return segs;
+        if (segs.length) return segs.sort((a, b) => a.ms - b.ms);
         lastErr = new Error('empty transcript');
       } catch (err) { lastErr = err; }
     }
@@ -1001,7 +1013,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
 
   // Method 2a: reuse a caption file the player already downloaded for this video (e.g. after CC was on).
   // YouTube now signs these links, so a copy of the player's own link works where a made-up one doesn't.
-  async function viaPlayerCaptionRequest(id) {
+  async function viaPlayerCaptionRequest(id, signal) {
     const entry = performance.getEntriesByType('resource')
       .map((e) => e.name)
       .filter((u) => u.includes('/api/timedtext') && u.includes(`v=${id}`))
@@ -1010,7 +1022,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     const url = youtubeUrl(entry);
     url.searchParams.set('fmt', 'json3');
     url.searchParams.delete('tlang');
-    const r = await fetch(url, { credentials: 'same-origin' });
+    const r = await fetch(url, { credentials: 'same-origin', signal });
     if (!r.ok) throw new Error(`caption HTTP ${r.status}`);
     const raw = await r.text();
     if (!raw) throw new Error('caption file empty');
@@ -1027,7 +1039,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   }
 
   // Method 2b: caption track file from the player.
-  async function viaCaptions(id) {
+  async function viaCaptions(id, signal) {
     const player = getVideo()?.closest('.html5-video-player') || document.getElementById('movie_player');
     const pr = player?.getPlayerResponse?.();
     if (!pr || pr.videoDetails?.videoId !== id) throw new Error('player not ready');
@@ -1039,7 +1051,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
       tracks.find((t) => t.languageCode?.startsWith(lang)) || tracks[0];
     const capUrl = youtubeUrl(track.baseUrl);
     capUrl.searchParams.set('fmt', 'json3');
-    const r = await fetch(capUrl, { credentials: 'same-origin' });
+    const r = await fetch(capUrl, { credentials: 'same-origin', signal });
     if (!r.ok) throw new Error(`caption HTTP ${r.status}`);
     const raw = await r.text();
     if (!raw) throw new Error('caption file empty');
@@ -1055,8 +1067,9 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   // Handles both the old panel (ytd-transcript-segment-renderer) and the newer one
   // (transcript-segment-view-model), which only renders rows as you scroll.
   const SEG_SEL = 'ytd-transcript-segment-renderer, transcript-segment-view-model';
-  function readRows(into) {
-    for (const n of document.querySelectorAll(SEG_SEL)) {
+  function readRows(panel, into) {
+    let overlap = !into.size;
+    for (const n of panel.querySelectorAll(SEG_SEL)) {
       const ts = (n.querySelector('.segment-timestamp, [class*="Timestamp"]')?.textContent || '').trim();
       let text = n.querySelector('.segment-text, .yt-core-attributed-string, yt-formatted-string')?.textContent;
       if (!text) {
@@ -1065,49 +1078,74 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
           .map((s) => s.textContent).join(' ');
       }
       text = (text || '').replace(/\s+/g, ' ').trim();
-      if (text) into.set(ts + '|' + text, { ms: parseTs(ts), text });
-    }
-  }
-  async function scrapePanel(id) {
-    if (videoId() !== id) throw new Error('video changed');
-    const found = new Map();
-    readRows(found);
-    if (!found.size) return [];
-    const first = document.querySelector(SEG_SEL);
-    const scroller = first?.closest('#content, #contents, #segments-container') ||
-      document.querySelector('ytd-engagement-panel-section-list-renderer[target-id*="transcript" i] #content');
-    if (scroller) {
-      const start = scroller.scrollTop;
-      let still = 0;
-      for (let i = 0; i < 150 && still < 4; i++) {
-        if (videoId() !== id) throw new Error('video changed');
-        const before = found.size;
-        scroller.scrollBy(0, 800);
-        await sleep(120);
-        if (videoId() !== id) throw new Error('video changed');
-        readRows(found);
-        still = found.size === before ? still + 1 : 0;
+      if (text) {
+        const key = ts + '|' + text;
+        if (into.has(key)) overlap = true;
+        into.set(key, { ms: parseTs(ts), text });
       }
+    }
+    return overlap;
+  }
+  function checkRequest(id, signal) {
+    signal.throwIfAborted();
+    if (videoId() !== id) throw new Error('video changed');
+    if (S.enabled === false) throw new Error('turned off');
+  }
+
+  async function scrapePanel(panel, id, signal, deadline) {
+    checkRequest(id, signal);
+    const found = new Map();
+    const first = panel.querySelector(SEG_SEL);
+    // The nearest #contents is sometimes a non-scrolling wrapper. Find the viewport itself.
+    let scroller = null;
+    for (let node = first?.parentElement; node; node = node.parentElement) {
+      if (/^(auto|scroll|overlay)$/.test(getComputedStyle(node).overflowY) && node.clientHeight) {
+        scroller ??= node;
+        if (node.scrollHeight > node.clientHeight) { scroller = node; break; }
+      }
+      if (node === panel) break;
+    }
+    if (!scroller) {
+      // No measurable scroll viewport. We can still offer the rendered rows, without certifying them.
+      readRows(panel, found);
+      if (!found.size) throw new Error('transcript panel did not load');
+      return { segs: [...found.values()].sort((a, b) => a.ms - b.ms), partial: true };
+    }
+    const start = scroller.scrollTop;
+    let complete = false;
+    try {
+      // An already-open panel may be midway through a virtual list. Return to the start first.
+      scroller.scrollTop = 0;
+      let stable = 0, lastHeight = 0, gap = false;
+      for (let i = 0; i <= 150 && performance.now() < deadline - 500; i++) {
+        await sleep(120);
+        checkRequest(id, signal);
+        if (!panel.isConnected || !scroller.isConnected || !scroller.clientHeight) break;
+        const before = found.size;
+        const overlap = readRows(panel, found);
+        if (!overlap && found.size > before) gap = true;
+        const height = scroller.scrollHeight;
+        const atEnd = scroller.scrollTop + scroller.clientHeight >= height - 1;
+        const loading = panel.querySelector('[aria-busy="true"], tp-yt-paper-spinner[active]');
+        stable = atEnd && !loading && found.size === before && height === lastHeight ? stable + 1 : 0;
+        if (stable >= 9) { complete = !gap; break; }
+        lastHeight = height;
+        // Overlap consecutive viewports so virtual rows aren't skipped on short screens.
+        if (!atEnd && !loading) scroller.scrollTop += Math.max(1, Math.floor(scroller.clientHeight * 0.8));
+      }
+    } finally {
       scroller.scrollTop = start;
     }
-    return [...found.values()].sort((a, b) => a.ms - b.ms);
+    if (!found.size) throw new Error('transcript panel did not load');
+    return { segs: [...found.values()].sort((a, b) => a.ms - b.ms), partial: !complete };
   }
-  // Opens YouTube's transcript panel invisibly, reads it, closes it. The panel stays inside the
-  // window (fully transparent, behind the page) so YouTube still loads its rows.
+  // Only hide and close panels opened by us. Keep them in the viewport so YouTube renders rows.
   const PANEL = 'ytd-engagement-panel-section-list-renderer[target-id*="transcript" i]';
   const HIDE_PANEL_CSS = `${PANEL}{position:fixed !important;left:0 !important;top:0 !important;width:400px !important;
     height:800px !important;opacity:0 !important;pointer-events:none !important;z-index:-1 !important}`;
-  const panelOpen = () => !!document.querySelector(`${PANEL}[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]`);
-  const waitForRows = async (id) => {
-    for (let i = 0; i < 40 && !document.querySelector(SEG_SEL); i++) {
-      if (videoId() !== id) throw new Error('video changed');
-      await sleep(150);
-    }
-    if (videoId() !== id) throw new Error('video changed');
-  };
+  const openPanel = () => document.querySelector(`${PANEL}[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]`);
 
-  function closePanel() {
-    const panel = document.querySelector(`${PANEL}[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]`);
+  function closePanel(panel) {
     if (!panel) return;
     const close = panel.querySelector('#visibility-button button, button[aria-label*="close" i]');
     if (close) { close.click(); return; }
@@ -1124,83 +1162,123 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   }
 
   let panelQueue = Promise.resolve();
-  function viaPanel(id) {
-    const job = panelQueue.then(() => viaPanelInner(id));
+  function viaPanel(id, signal, deadline) {
+    const job = panelQueue.then(() => viaPanelInner(id, signal, deadline));
     panelQueue = job.catch(() => {});
     return job;
   }
 
-  async function viaPanelInner(id) {
-    if (videoId() !== id) throw new Error('video changed');
-    // Hide it straight away (even if it was already open) and always close it afterwards.
-    const hide = addStyle('ytt-hide-panel', HIDE_PANEL_CSS);
-    if (panelOpen()) {
-      try {
-        await waitForRows(id);
-        const segs = await scrapePanel(id);
-        if (!segs.length) throw new Error('transcript panel did not load');
-        return segs;
-      } finally {
-        closePanel();
-        for (let i = 0; i < 30 && panelOpen(); i++) await sleep(100);
-        hide.remove();
-      }
-    }
+  async function viaPanelInner(id, signal, deadline) {
+    checkRequest(id, signal);
+    const existing = openPanel();
+    const hide = existing ? null : addStyle('ytt-hide-panel', HIDE_PANEL_CSS);
+    let opened = false, expanded = false;
     try {
-      const findBtn = () => document.querySelector(
-        'ytd-video-description-transcript-section-renderer button, button[aria-label*="show transcript" i]');
-      let btn = findBtn();
-      if (!btn) {
-        // Only expand the description if it's collapsed, and only collapse it again if we expanded it.
-        const exp = document.querySelector('ytd-watch-metadata #description-inline-expander #expand, ytd-text-inline-expander #expand');
-        if (exp && exp.offsetParent !== null) {
-          exp.click();
-          await sleep(300);
-          btn = findBtn();
+      if (!existing) {
+        const findBtn = () => document.querySelector(
+          'ytd-video-description-transcript-section-renderer button, button[aria-label*="show transcript" i]');
+        let btn = findBtn();
+        if (!btn) {
+          const exp = document.querySelector('ytd-watch-metadata #description-inline-expander #expand, ytd-text-inline-expander #expand');
+          if (exp && exp.offsetParent !== null) {
+            exp.click();
+            expanded = true;
+            await sleep(300);
+            checkRequest(id, signal);
+            btn = findBtn();
+          }
+        }
+        if (!btn) throw new Error('this video has no transcript');
+        btn.click();
+        opened = true;
+      }
+      for (let i = 0; i < 40; i++) {
+        checkRequest(id, signal);
+        const panel = openPanel();
+        if (panel?.querySelector(SEG_SEL)) return await scrapePanel(panel, id, signal, deadline);
+        await sleep(150);
+      }
+      throw new Error('transcript panel did not load');
+    } finally {
+      try {
+        if (videoId() === id && opened) {
+          closePanel(openPanel());
+          // Avoid flashing the panel during its closing transition.
+          for (let i = 0; i < 4 && openPanel() && !signal.aborted; i++) await sleep(80);
+        }
+        if (videoId() === id && expanded) {
           document.querySelector('ytd-watch-metadata #description-inline-expander #collapse, ytd-text-inline-expander #collapse')?.click();
         }
+      } finally {
+        hide?.remove();
       }
-      if (videoId() !== id) throw new Error('video changed');
-      if (!btn) throw new Error('this video has no transcript');
-      btn.click();
-      await waitForRows(id);
-      const segs = await scrapePanel(id);
-      if (!segs.length) throw new Error('transcript panel did not load');
-      return segs;
-    } finally {
-      closePanel();
-      // Keep it invisible until YouTube has really closed it (up to 3s).
-      for (let i = 0; i < 30 && panelOpen(); i++) await sleep(100);
-      hide.remove();
     }
   }
 
-  // One fetch per video at a time (button, popup and the copy shortcut share it). Keeps the last 20 videos.
+  // Bound the whole request, including panel waits. Give each network method a smaller
+  // budget so a stalled response body cannot consume the entire fallback window.
   const inflight = new Map();
-  function getSegments(id) {
+  async function loadSegments(id, signal, deadline) {
+    for (const [method, budget] of [[viaInnertube, 7000], [viaPlayerCaptionRequest, 3000], [viaCaptions, 3000]]) {
+      checkRequest(id, signal);
+      const step = new AbortController();
+      const cancel = () => step.abort(signal.reason);
+      signal.addEventListener('abort', cancel, { once: true });
+      const timer = setTimeout(() => step.abort(), budget);
+      try {
+        const segs = await method(id, step.signal);
+        checkRequest(id, signal);
+        return { segs, partial: false };
+      } catch (err) {
+        if (err.final) throw err;
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', cancel);
+      }
+    }
+    return viaPanel(id, signal, deadline);
+  }
+
+  // Button, popup and shortcut share one job per video. Only abort after the last caller leaves.
+  function getSegments(id, caller) {
     if (!id) return Promise.reject(new Error('open a video first'));
     if (cache.has(id)) return Promise.resolve(cache.get(id));
-    if (inflight.has(id)) return inflight.get(id);
-    const job = (async () => {
-      const errors = [];
-      for (const fn of [viaInnertube, viaPlayerCaptionRequest, viaCaptions, viaPanel]) {
-        try {
-          const segs = await fn(id);
-          console.debug('[More Settings for YouTube] transcript via', fn.name);
-          cache.set(id, segs);
+    let job = inflight.get(id);
+    if (!job || job.controller.signal.aborted) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(new Error('transcript timed out')), 28000);
+      job = { controller, callers: new Set() };
+      job.promise = loadSegments(id, controller.signal, performance.now() + 28000).then((result) => {
+        checkRequest(id, controller.signal);
+        if (!result.partial) {
+          cache.set(id, result);
           if (cache.size > 20) cache.delete(cache.keys().next().value);
-          return segs;
-        } catch (err) {
-          errors.push(err.message);
-          if (err.final) break;
         }
-      }
-      throw new Error(errors[errors.length - 1] || 'unknown error');
-    })();
-    inflight.set(id, job);
-    job.finally(() => inflight.delete(id)).catch(() => {});
-    return job;
+        return result;
+      }).finally(() => {
+        clearTimeout(timer);
+        if (inflight.get(id) === job) inflight.delete(id);
+      });
+      inflight.set(id, job);
+    }
+    job.callers.add(caller);
+    return job.promise;
   }
+  document.addEventListener('ytt:cancel-transcript', (e) => {
+    let caller;
+    try { caller = JSON.parse(e.detail)?.id; } catch { return; }
+    if (typeof caller !== 'string') return;
+    for (const job of inflight.values()) {
+      if (job.callers.delete(caller) && !job.callers.size) job.controller.abort(new Error('popup closed'));
+    }
+  });
+  function cancelTranscripts() {
+    for (const job of inflight.values()) job.controller.abort(new Error('transcript cancelled'));
+    document.querySelector('#ytt-toast .ytt-btn')?.parentElement.remove();
+  }
+  window.addEventListener('pagehide', cancelTranscripts);
+  document.addEventListener('yt-navigate-start', cancelTranscripts);
+  document.addEventListener('ytt:settings', () => { if (S.enabled === false) cancelTranscripts(); });
 
   // ---------- transcript: formatting ----------
   function fmtTime(ms) {
@@ -1218,12 +1296,14 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     return (document.querySelector('ytd-reel-video-renderer[is-active] ytd-channel-name a, ytd-reel-video-renderer[is-active] [class*="ChannelName"] a')?.textContent || '').trim();
   }
 
-  async function buildText({ timestamps = S.includeTimestamps } = {}) {
+  async function buildText({ timestamps = S.includeTimestamps, caller } = {}) {
+    if (S.enabled === false) throw new Error('turned off');
     // Read the video's details before any waiting, so they can't change if you click to another video.
     const id = videoId();
     const title = videoTitle();
     const ch = channelName();
-    const segs = await getSegments(id);
+    const { segs, partial } = await getSegments(id, caller);
+    if (S.enabled === false || id !== videoId()) throw new Error('video changed or turned off');
     const body = timestamps
       ? segs.map((s) => `[${fmtTime(s.ms)}] ${s.text}`).join('\n')
       : segs.map((s) => s.text).join(' ').replace(/\s+/g, ' ').trim();
@@ -1235,7 +1315,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     }
     parts.push(body);
     const words = body.split(/\s+/).filter(Boolean).length - (timestamps ? segs.length : 0);
-    return { text: parts.join('\n'), words };
+    return { text: parts.join('\n'), words, partial };
   }
 
   async function copyText(text) {
@@ -1247,16 +1327,20 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
 
   // ---------- toast ----------
   let toastTimer;
-  function toast(msg) {
+  function toast(msg, action) {
     const host = document.fullscreenElement || document.body;
     if (!host) return;
     let t = document.getElementById('ytt-toast');
     if (!t) t = el('div', { id: 'ytt-toast', class: 'ytt-toast', role: 'status', 'aria-live': 'polite' });
     if (t.parentNode !== host) host.appendChild(t);
     t.replaceChildren(msg);
+    if (action) t.append(' ', action);
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+    toastTimer = setTimeout(() => {
+      t.classList.remove('show');
+      action?.remove();
+    }, action ? 15000 : 2800);
   }
 
   // ---------- transcript bar under the video ----------
@@ -1274,9 +1358,23 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
 
   const copyTranscript = (timestamps = S.includeTimestamps) => run(async () => {
     const id = videoId();
-    let text, words;
-    try { ({ text, words } = await buildText({ timestamps })); } catch (err) { emit('copy-done'); throw err; }
+    let text, words, partial;
+    try { ({ text, words, partial } = await buildText({ timestamps })); } catch (err) { emit('copy-done'); throw err; }
     if (videoId() !== id) { emit('copy-done'); throw new Error('video changed'); }
+    if (partial) {
+      emit('copy-done');
+      toast('Transcript may be incomplete.', el('button', {
+        type: 'button', class: 'ytt-btn',
+        onclick: (e) => {
+          if (!e.isTrusted || S.enabled === false || videoId() !== id) return;
+          run(async () => {
+            await copyText(text);
+            toast(`Partial transcript copied · ${words.toLocaleString()} words`);
+          });
+        },
+      }, 'Copy partial transcript'));
+      return;
+    }
     await copyText(text);
     toast(`Transcript copied · ${words.toLocaleString()} words`);
   });
@@ -1313,8 +1411,8 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   document.addEventListener('ytt:get-transcript', async (e) => {
     let d; try { d = JSON.parse(e.detail); } catch { return; }
     try {
-      const { text, words } = await buildText({ timestamps: d.timestamps });
-      emit('get-transcript-result', { id: d.id, ok: true, text, words });
+      const result = await buildText({ timestamps: d.timestamps, caller: d.id });
+      emit('get-transcript-result', { id: d.id, ok: true, ...result });
     } catch (err) {
       emit('get-transcript-result', { id: d.id, ok: false, error: err.message });
     }
@@ -1381,7 +1479,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
   setLoop();
   document.addEventListener('yt-navigate-finish', () => {
     if (S.enabled === false) return;
-    setTimeout(() => { if (S.enabled === false) return; ensureBar(); theaterTick(); openExplore(); if (perRowN) orderGrid(); }, 300);
+    setTimeout(() => { if (S.enabled === false) return; ensureBar(); theaterTick(); openExplore(); if (perRowN) orderGrid(true); }, 300);
   });
 
   // Apply cached settings right away; content.js sends the stored ones a moment later.

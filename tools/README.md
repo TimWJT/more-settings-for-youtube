@@ -1,3 +1,9 @@
+# Offline regression tests
+
+Run `node tools/test_regressions.mjs` with Node 22 or newer to exercise startup, failed saves, grid work and transcript cancellation with controlled inputs.
+
+Run `python tools/test_local.py` with Selenium, Firefox and geckodriver. It installs a temporary copy in a clean headless profile with only its host matches changed to a local fixture. It tests the popup port, a delayed transcript row, scroll restoration, tile replacement and power-off without writing to the clipboard.
+
 # Speed benchmarks (real Firefox via Selenium)
 
 Needs Python with `selenium` and `psutil` (`python -m venv venv && venv/Scripts/pip install selenium psutil`).
