@@ -29,6 +29,7 @@ const TABS = [
         title: 'Keys',
         switches: [
           ['quietKeys', 'Quiet C and volume', 'C, ↑ ↓ and M don\'t pop up the progress bar'],
+          ['wasdKeys', 'WASD like arrows', 'W S change volume, A D skip 5 seconds'],
           ['blockNumberSeek', 'Block 0–9', 'Number keys don\'t jump through the video'],
           ['blockVKey', 'Block V', 'V doesn\'t open the suggested videos grid'],
           ['fixShortcutDialog', 'Toggle shortcut list', 'Press Shift+/ again to close it'],
@@ -48,6 +49,7 @@ const TABS = [
           ['resetTheater', 'Reset each video', 'New videos start in normal view'],
           ['hideWatermark', 'Hide channel logo', 'The Subscribe logo in the video\'s corner'],
           ['hideInfoCards', 'Hide info button', 'The (i) at the top right: "More from..."'],
+          ['hideAutoplay', 'Hide autoplay switch', 'The on/off switch next to the CC button'],
           ['hideEndVideos', 'Hide videos at the end', 'The suggestions when a video finishes'],
         ],
       },

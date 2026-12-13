@@ -19,7 +19,7 @@ fails = []
 # Popup switch -> class page.js puts on <html>.
 CLASSES = {
     'bigTheater': 'ytt-big-theater', 'hideFullscreenActions': 'ytt-hide-fs-actions', 'hideWatermark': 'ytt-hide-watermark',
-    'hideInfoCards': 'ytt-hide-cards', 'hideCreate': 'ytt-hide-create', 'hideNotifications': 'ytt-hide-notif',
+    'hideInfoCards': 'ytt-hide-cards', 'hideAutoplay': 'ytt-hide-autoplay', 'hideCreate': 'ytt-hide-create', 'hideNotifications': 'ytt-hide-notif',
     'hideVoiceSearch': 'ytt-hide-voice', 'hideGuideShorts': 'ytt-g-shorts', 'hideGuideYourChannel': 'ytt-g-channel',
     'hideGuideYourVideos': 'ytt-g-videos', 'hideGuideDownloads': 'ytt-g-downloads', 'hideGuideMore': 'ytt-g-more',
     'hideGuideReportHistory': 'ytt-g-report', 'hideGuidePlayables': 'ytt-g-playables',

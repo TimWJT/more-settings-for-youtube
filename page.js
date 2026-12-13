@@ -7,10 +7,10 @@
 
   const S = {
     enabled: true,
-    maxSpeed: 2.5, speedStep: 0.25, speedOverlay: true, rememberSpeed: true, lastSpeed: 1, doublePressPast2: false, quietKeys: true,
+    maxSpeed: 2.5, speedStep: 0.25, speedOverlay: true, rememberSpeed: true, lastSpeed: 1, doublePressPast2: false, quietKeys: true, wasdKeys: true,
     blockNumberSeek: true, fixShortcutDialog: true, edgeHideControls: true, edgePauseIcon: false, fsNoScroll: true, fsHideMoreVideos: true, hideEndVideos: false, blockVKey: true,
     transcriptButton: true, includeTimestamps: true, includeHeader: true,
-    bigTheater: true, resetTheater: true, hideFullscreenActions: true, hideWatermark: true, hideInfoCards: true, hideShortsFeed: false, hideShortsSearch: false, videosPerRow: 0, videoTextSize: 100,
+    bigTheater: true, resetTheater: true, hideFullscreenActions: true, hideWatermark: true, hideInfoCards: true, hideAutoplay: true, hideShortsFeed: false, hideShortsSearch: false, videosPerRow: 0, videoTextSize: 100,
     hideCreate: true, hideNotifications: true, hideVoiceSearch: true, noBlur: true, noAnimations: true, noAmbient: true,
     hideGuideShorts: true, hideGuideYourChannel: true, hideGuideYourVideos: true, hideGuideDownloads: true, hideGuideMore: true,
     hideGuideReportHistory: true, hideGuidePlayables: true, hideGuideMemberships: true, hideGuideFooter: true, openGuideExplore: true,
@@ -201,6 +201,9 @@ html.ytt-hide-fs-actions .ytp-fullscreen-quick-actions{display:none !important}
 /* Channel watermark: the logo in the video's bottom-right corner that turns into a Subscribe button. */
 html.ytt-hide-watermark .html5-video-player .iv-branding{display:none !important}
 
+/* Autoplay: the on/off switch next to the CC button. */
+html.ytt-hide-autoplay .html5-video-player :is(.ytp-autonav-toggle,.ytp-autonav-toggle-button-container,[data-tooltip-target-id="ytp-autonav-toggle-button"]){display:none !important}
+
 /* Info cards: the (i) button at the top right of the video and its "More from..." teaser. */
 html.ytt-hide-cards .html5-video-player :is(.ytp-cards-button,.ytp-cards-teaser,.ytp-cards-teaser-box){display:none !important}
 
@@ -257,7 +260,8 @@ ytd-search ytd-video-renderer:has(a[href^="/shorts/"]){display:none !important}`
   // the videos on both sides join up into full rows. The :has() only checks the few section elements.
   const promoCss = `
 ytd-rich-grid-renderer>#contents>ytd-rich-section-renderer:has(:is(ytd-statement-banner-renderer,ytd-banner-promo-renderer,ytd-brand-video-singleton-renderer)),
-ytd-statement-banner-renderer,ytd-banner-promo-renderer,ytd-brand-video-singleton-renderer{display:none !important}`;
+ytd-statement-banner-renderer,ytd-banner-promo-renderer,ytd-brand-video-singleton-renderer,
+.ytp-variable-speed-panel-premium-upsell-icon,.ytp-variable-speed-panel-premium-badge{display:none !important}`;
   // No blur: YouTube's frosted glass re-blurs what's behind it every frame. YouTube has its own
   // switch (--yt-frosted-glass-backdrop-filter-override) for most of it; the rest are listed by name
   // (taken from YouTube's stylesheets). Backgrounds are made solid so text stays readable.
@@ -466,6 +470,7 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     root.classList.toggle('ytt-hide-fs-actions', !!S.hideFullscreenActions);
     root.classList.toggle('ytt-hide-watermark', !!S.hideWatermark);
     root.classList.toggle('ytt-hide-cards', !!S.hideInfoCards);
+    root.classList.toggle('ytt-hide-autoplay', !!S.hideAutoplay);
     root.classList.toggle('ytt-hide-create', !!S.hideCreate);
     root.classList.toggle('ytt-hide-notif', !!S.hideNotifications);
     root.classList.toggle('ytt-hide-voice', !!S.hideVoiceSearch);
@@ -611,6 +616,26 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     saveSpeed(round2(v.playbackRate));
   }, true);
 
+  // ---------- 3x in YouTube's speed menu ----------
+  // The 3.0 chip in Settings > Playback speed is Premium-only (it opens an upsell). Set 3x ourselves instead.
+  // Pointer and mouse presses are swallowed too so YouTube never starts its upsell.
+  const isLockedChip = (e) => S.enabled !== false && e.target instanceof Element &&
+    e.target.closest('.ytp-variable-speed-panel-preset-button')?.querySelector('.ytp-variable-speed-panel-premium-upsell-icon');
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) {
+    window.addEventListener(type, (e) => { if (isLockedChip(e)) stop(e); }, true);
+  }
+  window.addEventListener('click', (e) => {
+    const chip = isLockedChip(e);
+    if (!chip) return;
+    stop(e);
+    const r = Number(chip.closest('.ytp-variable-speed-panel-preset-button').textContent) || 3;
+    setSpeed(r);
+    // YouTube's readout only knows speeds up to 2x, so show the new one ourselves.
+    const panel = chip.closest('.ytp-variable-speed-panel-content');
+    panel?.querySelectorAll('.ytp-variable-speed-panel-display span, .ytp-speedslider-text')
+      .forEach((n) => { n.textContent = `${r.toFixed(2)}x`; });
+  }, true);
+
   // ---------- Shift+/ fix ----------
   // YouTube opens its shortcuts list on Shift+/ but pressing it again does nothing. Make it a toggle.
   function closeHotkeyDialog() {
@@ -688,8 +713,30 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     return false;
   }
 
+  // W A S D -> same as the arrow keys: W/S volume up/down, A/D back/forward 5 seconds.
+  // Left alone on 360° videos, where YouTube uses WASD to move the camera.
+  function wasdKey(e) {
+    if (!S.wasdKeys || e.shiftKey || !isWatchPage()) return false;
+    const dir = { KeyW: 'up', KeyS: 'down', KeyA: 'back', KeyD: 'fwd' }[e.code];
+    if (!dir) return false;
+    const video = getVideo();
+    const player = video?.closest('.html5-video-player');
+    if (!player || /spherical/.test(player.className) ||
+        player.querySelector('.ytp-webgl-spherical-control, .ytp-spherical-control')) return false;
+    stop(e);
+    if (dir === 'up' || dir === 'down') { changeVolume(player, dir === 'up' ? 5 : -5); return true; }
+    if (player.classList.contains('ad-showing')) return true;
+    const delta = dir === 'fwd' ? 5 : -5;
+    const t = Math.max(0, (player.getCurrentTime ? player.getCurrentTime() : video.currentTime) + delta);
+    if (player.seekTo) player.seekTo(t, true);
+    else video.currentTime = t;
+    osd(delta > 0 ? '+5 s' : '−5 s');
+    return true;
+  }
+
   window.addEventListener('keydown', (e) => {
     if (isTyping(e) || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (wasdKey(e)) return;
 
     // Shift+. / Shift+,  -> speed up / down past YouTube's 2x cap. Also > and < wherever the keyboard
     // layout puts them (YouTube's own speed keys; on a German keyboard they're Shift+< and <, not Shift+. / Shift+,).

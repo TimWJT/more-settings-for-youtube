@@ -19,6 +19,7 @@ const YTT_DEFAULTS = {
   lastSpeed: 1,
   // Playback: keys
   quietKeys: true,
+  wasdKeys: true,
   blockNumberSeek: true,
   fixShortcutDialog: true,
   edgeHideControls: true,
@@ -29,6 +30,7 @@ const YTT_DEFAULTS = {
   hideFullscreenActions: true,
   hideWatermark: true,
   hideInfoCards: true,
+  hideAutoplay: true,
   fsNoScroll: true,
   fsHideMoreVideos: true,
   hideEndVideos: false,
