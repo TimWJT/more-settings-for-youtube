@@ -1140,7 +1140,9 @@ ytd-rich-grid-renderer>#contents>ytd-rich-item-renderer :is(.ytLockupMetadataVie
     return { segs: [...found.values()].sort((a, b) => a.ms - b.ms), partial: !complete };
   }
   // Only hide and close panels opened by us. Keep them in the viewport so YouTube renders rows.
-  const PANEL = 'ytd-engagement-panel-section-list-renderer[target-id*="transcript" i]';
+  // The combined Chapters + Transcript panel can have no target-id. Identify it by its
+  // rows while still ignoring unrelated expanded panels and hidden transcript templates.
+  const PANEL = `ytd-engagement-panel-section-list-renderer:is([target-id*="transcript" i], :has(${SEG_SEL}))`;
   const HIDE_PANEL_CSS = `${PANEL}{position:fixed !important;left:0 !important;top:0 !important;width:400px !important;
     height:800px !important;opacity:0 !important;pointer-events:none !important;z-index:-1 !important}`;
   const openPanel = () => document.querySelector(`${PANEL}[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]`);

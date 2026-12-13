@@ -19,6 +19,11 @@ PAGE = b"""<!doctype html><title>Fixture</title>
 <ytd-rich-item-renderer>A</ytd-rich-item-renderer><ytd-rich-section-renderer>B</ytd-rich-section-renderer>
 </div></ytd-rich-grid-renderer>
 <ytd-engagement-panel-section-list-renderer target-id="engagement-panel-transcript"
+ visibility="ENGAGEMENT_PANEL_VISIBILITY_HIDDEN"></ytd-engagement-panel-section-list-renderer>
+<ytd-engagement-panel-section-list-renderer visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED">
+<button aria-label="Close" onclick="this.dataset.closed='yes'"></button>
+</ytd-engagement-panel-section-list-renderer>
+<ytd-engagement-panel-section-list-renderer
  visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED" style="display:block">
 <div id="rows" style="height:100px; overflow-y:auto">
 <ytd-transcript-segment-renderer style="display:block;height:200px"><span class="segment-timestamp">0:01</span>
@@ -79,7 +84,8 @@ def run(browser, url):
     result = json.loads(wait.until(lambda _: js("return document.body.dataset.result")))
     assert result.get('ok') and not result['partial'] and '[1:23] Delayed last row' in result['text'], result
     browser.switch_to.window(watch)
-    assert js("return rows.scrollTop === 50 && !!document.querySelector('[visibility*=EXPANDED]')")
+    assert js("""return rows.scrollTop === 50 && rows.parentElement.matches('[visibility*=EXPANDED]')
+                 && !document.querySelector('button[data-closed]')""")
     print('PASS popup port, delayed last segment, panel visibility and scroll restoration')
     browser.switch_to.window(popup)
     js('document.querySelector("#power").click()')

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "More Settings for YouTube",
-  "version": "1.0.26",
+  "version": "1.0.27",
   "description": "Copy YouTube transcripts in one click (button by Subscribe, Alt+Shift+T, popup), speed past 2x with Shift+. / Shift+,, block 0-9 seeking, Shift+/ fix, bigger theater mode and more.",
   "icons": {
     "48": "icon.svg",
@@ -63,9 +63,6 @@
           "none"
         ]
       }
-    },
-    "gecko_android": {
-      "strict_min_version": "142.0"
     }
   }
 }
